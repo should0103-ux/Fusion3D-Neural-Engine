@@ -1,6 +1,8 @@
 # Third-party components
 - Assimp: https://github.com/assimp/assimp — modified BSD-3-Clause; use the installed library and preserve upstream license notices when distributing binaries. Ubuntu package: libassimp-dev. Fusion3D's adapter imports static triangle geometry and basic material colors; UV channel zero is also preserved. Hierarchy, skinning, animations and automatic material texture discovery are not imported by this adapter yet. Upstream supports additional formats; each requires separate integration tests.
 - libpng: https://www.libpng.org/pub/png/libpng.html — libpng license; Ubuntu package libpng-dev. Used to decode user-selected PNG textures; RGB only, alpha is ignored. Preserve applicable notices for binary distribution.
+- GLM: https://github.com/g-truc/glm — MIT or Happy Bunny license; Ubuntu package libglm-dev. Joint transformations and linear blend skinning.
+- Bullet: https://github.com/bulletphysics/bullet3 — zlib license; Ubuntu package libbullet-dev. Rigid-body gravity and box collision; cloth and hair are not integrated.
 - Vulkan: Khronos graphics API, loader and headers; keep component-specific notices.
 - FFmpeg: video export; licensing varies with the configured build. Verify distribution obligations.
 No Blender or Unreal runtime is required. No source from those engines or pretrained video models is integrated yet.
