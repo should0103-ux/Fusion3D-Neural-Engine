@@ -15,3 +15,7 @@ add_test(NAME SceneTest COMMAND SceneTest)
 add_executable(TimelineTest tests/timeline_test.cpp)
 target_include_directories(TimelineTest PRIVATE include)
 add_test(NAME TimelineTest COMMAND TimelineTest)
+
+add_executable(FusionPreview src/renderer/preview.cpp)
+target_include_directories(FusionPreview PRIVATE include)
+add_test(NAME PreviewSmoke COMMAND FusionPreview preview.ppm)
