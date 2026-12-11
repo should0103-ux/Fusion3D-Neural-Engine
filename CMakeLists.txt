@@ -11,3 +11,7 @@ add_test(NAME VulkanSmoke COMMAND Fusion3D)
 add_executable(SceneTest tests/scene_test.cpp)
 target_include_directories(SceneTest PRIVATE include)
 add_test(NAME SceneTest COMMAND SceneTest)
+
+add_executable(TimelineTest tests/timeline_test.cpp)
+target_include_directories(TimelineTest PRIVATE include)
+add_test(NAME TimelineTest COMMAND TimelineTest)
