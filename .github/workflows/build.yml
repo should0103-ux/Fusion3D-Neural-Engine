@@ -5,7 +5,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build
+      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg
       - run: cmake -S . -B build -G Ninja
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
+      - name: Encode and verify preview
+        run: |
+          bash scripts/export-video.sh build fusion-preview.mp4
+          ffmpeg -hide_banner -loglevel error -framerate 24 -i build/scene-frames/frame%04d.ppm -c:v libx264 -pix_fmt yuv420p fusion-scene.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames -of json fusion-scene.mp4
+          ffmpeg -v error -i fusion-scene.mp4 -f null -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fusion3d-video-previews
+          path: |
+            fusion-preview.mp4
+            fusion-scene.mp4
+          retention-days: 7
+          if-no-files-found: error
