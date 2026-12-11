@@ -21,7 +21,7 @@ public:
   pixels.assign(w*h,{25,30,42});depth.assign(w*h,std::numeric_limits<float>::infinity());
  }
  RGB at(int x,int y)const{return pixels.at(y*w+x);}
- void triangle(ScreenVertex a,ScreenVertex b,ScreenVertex c,RGB color){
+ template<class Shader> void shadeTriangle(ScreenVertex a,ScreenVertex b,ScreenVertex c,Shader shade){
   float area=edge(a,b,c.x,c.y);
   if(!std::isfinite(area)||std::abs(area)<1e-6f||a.z<=0||b.z<=0||c.z<=0)return;
   int x0=int(std::clamp(std::floor(std::min({a.x,b.x,c.x})),0.f,float(w-1)));
@@ -32,9 +32,10 @@ public:
    float u=edge(b,c,x+.5f,y+.5f)/area,v=edge(c,a,x+.5f,y+.5f)/area,t=1-u-v;
    if(u<0||v<0||t<0)continue;
    float z=1/(u/a.z+v/b.z+t/c.z); auto i=y*w+x;
-   if(z<depth[i]){depth[i]=z;pixels[i]=color;}
+   if(z<depth[i]){depth[i]=z;pixels[i]=shade(u*z/a.z,v*z/b.z,t*z/c.z);}
   }
  }
+ void triangle(ScreenVertex a,ScreenVertex b,ScreenVertex c,RGB color){shadeTriangle(a,b,c,[color](float,float,float){return color;});}
  void cube(float yaw,RGB base){
   std::array<V3,8> v{};std::array<ScreenVertex,8> p{};
   float co=std::cos(yaw),si=std::sin(yaw),f=h*.8f;
