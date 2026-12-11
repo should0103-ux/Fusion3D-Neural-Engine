@@ -14,6 +14,7 @@ inline ImportedAsset convertAsset(const aiScene* scene){
  for(unsigned i=0;i<scene->mNumMeshes;++i){
   const auto& source=*scene->mMeshes[i];ImportedPart p;p.name=source.mName.C_Str();
   for(unsigned v=0;v<source.mNumVertices;++v){auto q=source.mVertices[v];if(!std::isfinite(q.x)||!std::isfinite(q.y)||!std::isfinite(q.z))throw std::runtime_error("Nonfinite vertex");p.mesh.vertices.push_back({float(q.x),float(q.y),float(q.z)});}
+  if(source.HasTextureCoords(0))for(unsigned v=0;v<source.mNumVertices;++v){auto uv=source.mTextureCoords[0][v];p.mesh.uv.push_back({float(uv.x),float(uv.y)});}
   for(unsigned f=0;f<source.mNumFaces;++f){const auto& face=source.mFaces[f];if(face.mNumIndices!=3)continue;for(unsigned j=0;j<3;++j)if(face.mIndices[j]>=source.mNumVertices)throw std::runtime_error("Invalid face index");p.mesh.faces.push_back({face.mIndices[0],face.mIndices[1],face.mIndices[2]});}
   if(p.mesh.faces.empty())continue;
   aiColor4D color;
