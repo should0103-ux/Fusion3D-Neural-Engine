@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev
+      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev
       - run: cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
@@ -20,6 +20,10 @@ jobs:
           ffmpeg -hide_banner -loglevel error -i build/ray-demo.ppm -frames:v 1 fusion-ray.png
           ffmpeg -hide_banner -loglevel error -framerate 24 -i build/physics-frames/frame%04d.ppm -c:v libx264 -pix_fmt yuv420p fusion-physics.mp4
           ffmpeg -v error -i fusion-physics.mp4 -f null -
+      - name: Export editable scene animation
+        run: |
+          ffmpeg -hide_banner -loglevel error -framerate 24 -i build/document-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-editable-scene.mp4
+          ffmpeg -v error -i fusion-editable-scene.mp4 -f null -
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -28,5 +32,6 @@ jobs:
             fusion-scene.mp4
             fusion-ray.png
             fusion-physics.mp4
+            fusion-editable-scene.mp4
           retention-days: 7
           if-no-files-found: error
