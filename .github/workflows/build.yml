@@ -5,8 +5,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg
-      - run: cmake -S . -B build -G Ninja
+      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev
+      - run: cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
       - name: Encode and verify preview
