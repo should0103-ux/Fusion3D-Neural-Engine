@@ -1,0 +1,144 @@
+{
+  "render": {
+    "width": 240,
+    "height": 180,
+    "fps": 24,
+    "frames": 24,
+    "samples": 8
+  },
+  "camera": {
+    "position": {
+      "keys": [
+        {
+          "time": 0,
+          "value": [
+            -1.5,
+            1.8,
+            -6.5
+          ]
+        },
+        {
+          "time": 1,
+          "value": [
+            1.5,
+            1.8,
+            -6.5
+          ]
+        }
+      ]
+    },
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "fov": 42
+  },
+  "light": {
+    "position": [
+      -3,
+      5,
+      -4
+    ],
+    "power": [
+      65,
+      62,
+      55
+    ]
+  },
+  "objects": [
+    {
+      "type": "sphere",
+      "radius": 1,
+      "position": {
+        "keys": [
+          {
+            "time": 0,
+            "value": [
+              -1.15,
+              0,
+              0
+            ]
+          },
+          {
+            "time": 0.5,
+            "value": [
+              -1.15,
+              0.5,
+              0
+            ]
+          },
+          {
+            "time": 1,
+            "value": [
+              -1.15,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "material": {
+        "albedo": [
+          0.95,
+          0.55,
+          0.14
+        ],
+        "metallic": 0.95,
+        "roughness": 0.12
+      }
+    },
+    {
+      "type": "sphere",
+      "radius": 0.85,
+      "position": [
+        1.15,
+        -0.15,
+        0.2
+      ],
+      "material": {
+        "albedo": [
+          0.1,
+          0.48,
+          0.85
+        ],
+        "metallic": 0,
+        "roughness": 0.6
+      }
+    },
+    {
+      "type": "quad",
+      "vertices": [
+        [
+          -20,
+          -1,
+          -20
+        ],
+        [
+          20,
+          -1,
+          -20
+        ],
+        [
+          20,
+          -1,
+          20
+        ],
+        [
+          -20,
+          -1,
+          20
+        ]
+      ],
+      "material": {
+        "albedo": [
+          0.64,
+          0.65,
+          0.68
+        ],
+        "metallic": 0,
+        "roughness": 0.8
+      }
+    }
+  ]
+}
