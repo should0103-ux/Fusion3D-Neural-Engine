@@ -7,3 +7,7 @@ add_executable(Fusion3D src/core/main.cpp)
 target_link_libraries(Fusion3D PRIVATE Vulkan::Vulkan)
 enable_testing()
 add_test(NAME VulkanSmoke COMMAND Fusion3D)
+
+add_executable(SceneTest tests/scene_test.cpp)
+target_include_directories(SceneTest PRIVATE include)
+add_test(NAME SceneTest COMMAND SceneTest)
