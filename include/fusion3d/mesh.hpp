@@ -3,7 +3,7 @@
 #include <sstream>
 #include <string>
 namespace fusion3d {
-struct Mesh {std::vector<V3> vertices;std::vector<std::array<size_t,3>> faces;};
+struct Mesh {std::vector<V3> vertices;std::vector<std::array<size_t,3>> faces;std::vector<std::array<float,2>> uv;};
 inline Mesh loadObj(std::istream& input){
  Mesh m;std::string line;
  while(std::getline(input,line)){
