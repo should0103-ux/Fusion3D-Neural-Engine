@@ -3,6 +3,7 @@
 - libpng: https://www.libpng.org/pub/png/libpng.html — libpng license; Ubuntu package libpng-dev. Used to decode user-selected PNG textures; RGB only, alpha is ignored. Preserve applicable notices for binary distribution.
 - GLM: https://github.com/g-truc/glm — MIT or Happy Bunny license; Ubuntu package libglm-dev. Joint transformations and linear blend skinning.
 - Bullet: https://github.com/bulletphysics/bullet3 — zlib license; Ubuntu package libbullet-dev. Rigid-body gravity and box collision; cloth and hair are not integrated.
+- nlohmann/json: https://github.com/nlohmann/json — MIT; Ubuntu package nlohmann-json3-dev. Editable scene documents and animated settings.
 - Vulkan: Khronos graphics API, loader and headers; keep component-specific notices.
 - FFmpeg: video export; licensing varies with the configured build. Verify distribution obligations.
 No Blender or Unreal runtime is required. No source from those engines or pretrained video models is integrated yet.
