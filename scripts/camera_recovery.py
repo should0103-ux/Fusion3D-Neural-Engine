@@ -110,6 +110,9 @@ def apply_camera(scene,report):
     if scene.get("shots"):raise ValueError("Apply a recovered trajectory to one shot at a time")
     out=copy.deepcopy(scene);poses=report["poses"];fps=report["fps"]
     if type(fps) is not int or not 1<=fps<=120 or not 1<=len(poses)<=10000:raise ValueError("Invalid pose timeline")
+    if not 16<=report["width"]<=4096 or not 16<=report["height"]<=4096:
+        raise ValueError("Native renderer supports dimensions up to 4096")
+    if any(p["frame"]!=i for i,p in enumerate(poses)):raise ValueError("Pose frames must be contiguous")
     camera={}
     for field in ("position","target","up","fov"):
         camera[field]={"keys":[{"time":p["frame"]/fps,"value":p[field]} for p in poses]}

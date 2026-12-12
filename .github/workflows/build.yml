@@ -98,6 +98,12 @@ jobs:
           cp build/reconstruction/reconstruction.mp4 fusion-reconstruction.mp4
           cp build/reconstruction/reconstructed.obj fusion-reconstructed.obj
           ffmpeg -v error -i fusion-reconstruction.mp4 -f null -
+      - name: Verify recovered camera video and exact-frame render
+        run: |
+          /usr/bin/python3 scripts/camera_recovery_fixture.py build/FusionDocumentRender build/recovered-camera
+          cp build/recovered-camera/recovered-camera.mp4 fusion-recovered-camera.mp4
+          cp build/recovered-camera/poses.json fusion-camera-poses.json
+          ffmpeg -v error -i fusion-recovered-camera.mp4 -f null -
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -125,5 +131,7 @@ jobs:
             fusion-dialogue-mux.mp4
             fusion-reconstruction.mp4
             fusion-reconstructed.obj
+            fusion-recovered-camera.mp4
+            fusion-camera-poses.json
           retention-days: 7
           if-no-files-found: error
