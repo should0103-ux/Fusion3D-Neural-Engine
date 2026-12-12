@@ -12,7 +12,7 @@ from production_audio import narration_clip, concatenate, sample_boundary, RATE,
 from production_assets import snapshot
 from character_identity import check_shot
 from world_registry import materialize as materialize_world
-from production_captions import caption_text,write_captions
+from production_captions import caption_text,write_captions,verify_decoded_captions
 sys.path.insert(0,str(ROOT/"editor"))
 from ai_scene import compile_plan, generate_scene
 
@@ -158,7 +158,7 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
             subs=json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","s:0","-show_entries","stream=codec_name","-of","json",str(final)]))["streams"]
             if len(subs)!=1 or subs[0]["codec_name"]!="mov_text":raise RuntimeError("Missing subtitle track")
             decoded=subprocess.check_output(["ffmpeg","-v","error","-i",str(final),"-map","0:s:0","-f","srt","-"]).decode("utf-8")
-            if any(c["text"] not in decoded for c in cues):raise RuntimeError("Subtitle text changed")
+            verify_decoded_captions(decoded,cues)
         if audio_enabled:
             audio_after=json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","a:0","-show_entries","stream=codec_name,duration","-of","json",str(final)]))["streams"]
             if len(audio_after)!=1 or audio_after[0]["codec_name"]!="aac" or abs(float(audio_after[0]["duration"])-total/fps)>.05:raise RuntimeError("Final audio stream mismatch")
