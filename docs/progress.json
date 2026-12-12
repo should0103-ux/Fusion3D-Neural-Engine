@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "4c8feb97c895cef0973ccc6b29f1e8f0dbfd7be2",
+  "as_of_commit": "061770e12b46a5462c8f08508839cfd80b1d9551",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -43,13 +43,13 @@
       "id": "G07",
       "title": "Character rigging, IK, retargeting and motion",
       "score": 1,
-      "evidence": "Native rigs, clips and actual authored IK limb motion rendering verified in 48997816879; natural multi-character motion and editing remain open."
+      "evidence": "Native IK limb rendering passed 48997816879; bounded single-person video pose capture and explicit initial-anchor IK mapping added, CI 48999009821 pending; natural multi-character motion remains open."
     },
     {
       "id": "G08",
       "title": "Facial expression and speech animation",
       "score": 1,
-      "evidence": "MediaPipe and Rhubarb actual tests; realistic face rig, neural voice and accuracy remain"
+      "evidence": "MediaPipe/Rhubarb actual tests and Piper neural narration plus exact-duration native MP4 acceptance passed 48998901129; realistic face rig and lip-sync accuracy remain open."
     },
     {
       "id": "G09",
@@ -79,7 +79,7 @@
       "id": "G13",
       "title": "Text-to-scene and storyboard generation",
       "score": 1,
-      "evidence": "Actual pinned Qwen2.5 CPU red-sphere inference and native video passed 48998059445; reusable model and two-prompt production with provenance added, CI 48998487623 running; complex planning remains open."
+      "evidence": "Actual pinned Qwen2.5 single-prompt and two-prompt editable native video CI passed 48998059445 and 48998487623; complex narrative planning and realistic assets remain open."
     },
     {
       "id": "G14",
@@ -97,7 +97,7 @@
       "id": "G16",
       "title": "Persistent world and character continuity",
       "score": 1,
-      "evidence": "Pinned worlds verified; single-object identity unit and native production jobs passed in 48998154973; grouped body/hair identity with atomic validation added, CI 48998571223 queued; automatic semantic continuity remains open."
+      "evidence": "Pinned worlds and single-object identity full CI passed; grouped body/hair identity independent-tools and production jobs passed 48998571223, full run pending; automatic semantic continuity remains open."
     },
     {
       "id": "G17",
@@ -149,13 +149,18 @@
     48997532291,
     48997599106,
     48997816879,
-    48998059445
-  ],
-  "pending_runs": [
+    48998059445,
     48998154973,
     48998487594,
     48998487623,
-    48998571223
+    48998901129
+  ],
+  "pending_runs": [
+    48998571223,
+    48998901120,
+    48999009821,
+    48999009815,
+    48999015565
   ],
   "failed_runs": [
     48992379379
