@@ -32,7 +32,7 @@ def main():
     cameras=[o for o in scene.objects if o.type=="CAMERA"]
     if not meshes or len(cameras)!=1 or not any(o.data.materials for o in meshes):raise RuntimeError("Expected imported editable geometry, camera and material")
     scene.camera=cameras[0]
-    texture_images=[]
+    texture_images=[];texture_links=[]
     if a.require_base_texture:
         for mesh in meshes:
             for material in mesh.data.materials:
@@ -45,6 +45,7 @@ def main():
                             if upstream.type=="TEX_IMAGE" and upstream.image is not None:
                                 if not mesh.data.uv_layers:raise RuntimeError("Textured mesh lost UVs")
                                 texture_images.append(upstream.image)
+                                texture_links.append((material,node,link.from_socket))
         if not texture_images:raise RuntimeError("No editable connected base-color texture imported")
         bpy.ops.file.pack_all()
         if not all(image.packed_file and image.size[0]>0 for image in texture_images):
@@ -79,12 +80,21 @@ def main():
             p=[world_to_camera_view(scene,scene.camera,evaluated.matrix_world@Vector(v)) for v in evaluated.bound_box]
             diagnostics[mesh.name]={"projected_bounds":[min(v.x for v in p),min(v.y for v in p),max(v.x for v in p),max(v.y for v in p)],
                 "min_camera_depth":min(v.z for v in p),"uv_layers":[layer.name for layer in mesh.data.uv_layers]}
-        print("Texture import diagnostics:",json.dumps({"camera":list(scene.camera.matrix_world.translation),"lens":scene.camera.data.lens,"meshes":diagnostics}),flush=True)
+        print("Texture import diagnostics:",json.dumps({"camera":list(scene.camera.matrix_world.translation),"lens":scene.camera.data.lens,"clip_start":scene.camera.data.clip_start,"clip_end":scene.camera.data.clip_end,"meshes":diagnostics}),flush=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(out/"scene.blend"))
     for i in sorted({first,last}):
         scene.frame_set(i);scene.render.filepath=str(out/f"frame{i:05d}.png")
         bpy.ops.render.render(write_still=True)
     scene.frame_set(first)
+    if a.require_base_texture:
+        # Diagnostic only: isolate imported texture from lighting without modifying the saved blend.
+        for material,node,socket in texture_links:
+            tree=material.node_tree
+            emission=tree.nodes.new("ShaderNodeEmission");tree.links.new(socket,emission.inputs["Color"])
+            for output in [n for n in tree.nodes if n.type=="OUTPUT_MATERIAL" and n.is_active_output]:
+                tree.links.new(emission.outputs["Emission"],output.inputs["Surface"])
+        scene.render.filepath=str(out/"texture-emission-diagnostic.png")
+        bpy.ops.render.render(write_still=True)
     light_data=[{"name":o.name,"type":o.data.type,"energy":o.data.energy,"color":list(o.data.color),"position":list(o.matrix_world.translation)} for o in imported_lights]
     if a.verify_light_contribution:
         if not imported_lights:raise RuntimeError("No imported lights to verify")
