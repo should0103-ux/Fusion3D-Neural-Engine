@@ -1,7 +1,7 @@
 export const clone = v => JSON.parse(JSON.stringify(v));
 export function sample(value,t,fallback){
  if(value===undefined)return clone(fallback);
- if(!value?.keys)return clone(value);
+ if(!Array.isArray(value?.keys))return clone(value);
  const keys=value.keys;
  if(!keys.length)return clone(fallback);
  if(t<=keys[0].time)return clone(keys[0].value);
@@ -13,7 +13,7 @@ export function sample(value,t,fallback){
 }
 export function setTrack(old,t,value,animate,fallback){
  if(!animate)return clone(value);
- const keys=old?.keys?clone(old.keys):[{time:0,value:sample(old,0,fallback)}];
+ const keys=Array.isArray(old?.keys)?clone(old.keys):[{time:0,value:sample(old,0,fallback)}];
  const time=Math.round(t*10000)/10000;
  const i=keys.findIndex(k=>Math.abs(k.time-time)<1e-8);
  if(i>=0)keys[i]={time,value:clone(value)};else keys.push({time,value:clone(value)});
