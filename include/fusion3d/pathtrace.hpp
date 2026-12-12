@@ -6,6 +6,9 @@
 #include <atomic>
 #include <memory>
 #include "fusion3d/texture.hpp"
+#ifdef FUSION_USE_MIKKTSPACE
+#include "fusion3d/mikk_tangents.hpp"
+#endif
 #ifdef FUSION_USE_EMBREE
 #include "fusion3d/embree_accel.hpp"
 #endif
@@ -17,7 +20,7 @@ inline V3 reflect(V3 d,V3 n){return sub(d,times(n,2*dot(d,n)));}
 struct Ray{V3 origin,direction;};
 struct Surface{V3 albedo{.8f,.8f,.8f};float metallic=0,roughness=.5f;std::shared_ptr<const Texture> colorMap,roughnessMap,metallicMap,normalMap;float normalStrength=1;V3 emission{};float transmission=0,ior=1.5f;bool smooth=false;float subsurface=0;V3 scatterColor{1,.45f,.25f};float scatterDistance=.08f;};
 struct Sphere{V3 center;float radius;Surface material;};
-struct Triangle{V3 a,b,c;Surface material;std::array<std::array<float,2>,3> uv{};std::array<V3,3> normals{};bool smooth=false;};
+struct Triangle{V3 a,b,c;Surface material;std::array<std::array<float,2>,3> uv{};std::array<V3,3> normals{};bool smooth=false;std::array<V3,3> tangents{};std::array<float,3> tangentSigns{};bool hasTangents=false;};
 struct RayHit{float t=1e30f;V3 normal{};Surface material{};V3 geometricNormal{};bool frontFace=true;};
 struct PointLight{V3 position{-3,5,-4};V3 power{65,62,55};float radius=0;};
 inline float srgbLinear(unsigned char b){float v=b/255.f;return v<=.04045f?v/12.92f:std::pow((v+.055f)/1.055f,2.4f);}
@@ -92,7 +95,11 @@ class RayWorld{
    if(q.smooth){auto a=plus(plus(times(q.normals[0],w),times(q.normals[1],u)),times(q.normals[2],b));if(dot(a,a)>1e-10f){shading=unit(a);if(dot(shading,n)<0)shading=times(shading,-1);}}
    if(surface.normalMap){
     float du1=q.uv[1][0]-q.uv[0][0],dv1=q.uv[1][1]-q.uv[0][1],du2=q.uv[2][0]-q.uv[0][0],dv2=q.uv[2][1]-q.uv[0][1],uvDet=du1*dv2-du2*dv1;
-    if(std::abs(uvDet)>1e-8f)shading=mappedNormal(surface,tu,tv,shading,times(sub(times(e1,dv2),times(e2,dv1)),1/uvDet),times(sub(times(e2,du1),times(e1,du2)),1/uvDet));
+    if(q.hasTangents){
+     auto tangent=plus(plus(times(q.tangents[0],w),times(q.tangents[1],u)),times(q.tangents[2],b));
+     float sign=w*q.tangentSigns[0]+u*q.tangentSigns[1]+b*q.tangentSigns[2];
+     shading=mappedNormal(surface,tu,tv,shading,tangent,times(cross(shading,tangent),sign<0?-1.f:1.f));
+    }else if(std::abs(uvDet)>1e-8f)shading=mappedNormal(surface,tu,tv,shading,times(sub(times(e1,dv2),times(e2,dv1)),1/uvDet),times(sub(times(e2,du1),times(e1,du2)),1/uvDet));
    }
    bool front=dot(n,r.direction)<0;
    if(!front){n=times(n,-1);shading=times(shading,-1);}
@@ -152,12 +159,26 @@ public:
    for(auto f:mesh.faces){auto n=cross(sub(world.at(f[1]),world.at(f[0])),sub(world.at(f[2]),world.at(f[0])));for(auto i:f)normals[i]=plus(normals[i],n);}
    for(auto& n:normals)if(dot(n,n)>1e-12f)n=unit(n);
   }
+  const size_t first=triangles.size();
   for(auto f:mesh.faces){
    Triangle q{world.at(f[0]),world.at(f[1]),world.at(f[2]),material};
    q.smooth=material.smooth;if(q.smooth)for(int i=0;i<3;i++)q.normals[i]=normals.at(f[i]);
    if(mesh.uv.size()==mesh.vertices.size())for(int i=0;i<3;i++)q.uv[i]=mesh.uv.at(f[i]);
    triangles.push_back(std::move(q));
   }
+#ifdef FUSION_USE_MIKKTSPACE
+  if(material.normalMap){
+   std::vector<TangentFace> faces;std::vector<size_t> indices;
+   for(size_t i=first;i<triangles.size();i++){
+    auto& q=triangles[i];auto n=cross(sub(q.b,q.a),sub(q.c,q.a));if(dot(n,n)<1e-12f)continue;n=unit(n);
+    TangentFace f;f.position={q.a,q.b,q.c};f.uv=q.uv;
+    for(int j=0;j<3;j++)f.normal[j]=q.smooth&&dot(q.normals[j],q.normals[j])>1e-10f?q.normals[j]:n;
+    faces.push_back(f);indices.push_back(i);
+   }
+   generateMikkTangents(faces);
+   for(size_t i=0;i<faces.size();i++){auto& q=triangles[indices[i]];q.tangents=faces[i].tangent;q.tangentSigns=faces[i].sign;q.hasTangents=true;}
+  }
+#endif
  }
  bool hit(Ray r,RayHit& h)const{
   bool found=false;

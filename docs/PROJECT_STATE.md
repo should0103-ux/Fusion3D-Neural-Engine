@@ -35,3 +35,5 @@ TripoSR full object generation and texture export verified (run 48951616201); na
 TripoSR actual generated asset CPU/Vulkan full-orbit workflow passed (run 48951910784). Integrated optional upstream Open Image Denoise neural filter in native linear HDR render path; actual OIDN build and inference tests pending. Existing denoiser remains available.
 
 OIDN actual neural filter and native export workflow passed (48952562835). Inspected supplied UnrealEngine/UnrealEngine and BlenderVR/blender licensing and build information. Added optional modern standalone Cycles XML bridge and executable launcher; XML contract CI and real Cycles renderer execution still pending. No Unreal source copied. Full native engine remains independent.
+
+Cycles XML contract and OIDN workflows passed (48952966367, 48952966404); external Cycles execution still pending. Direct reuse of upstream MikkTSpace (also present in BlenderVR fork) added to native CPU document renderer; standard per-corner UV tangent and mirrored UV test configured. No custom Unreal license terms inspected, no proprietary code copied.
