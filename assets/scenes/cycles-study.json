@@ -1,0 +1,101 @@
+{
+  "render": {
+    "width": 192,
+    "height": 128,
+    "fps": 24,
+    "frames": 12,
+    "samples": 8
+  },
+  "camera": {
+    "position": {
+      "keys": [
+        {
+          "time": 0,
+          "value": [
+            0,
+            1,
+            -5
+          ]
+        },
+        {
+          "time": 0.5,
+          "value": [
+            1.5,
+            1,
+            -5
+          ]
+        }
+      ]
+    },
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "fov": 40
+  },
+  "light": {
+    "position": [
+      -3,
+      5,
+      -3
+    ],
+    "power": [
+      80,
+      80,
+      80
+    ]
+  },
+  "objects": [
+    {
+      "type": "sphere",
+      "name": "Ceramic sphere",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "radius": 0.8,
+      "material": {
+        "albedo": [
+          0.18,
+          0.65,
+          0.65
+        ],
+        "roughness": 0.35
+      }
+    },
+    {
+      "type": "quad",
+      "vertices": [
+        [
+          -5,
+          -0.85,
+          -5
+        ],
+        [
+          5,
+          -0.85,
+          -5
+        ],
+        [
+          5,
+          -0.85,
+          5
+        ],
+        [
+          -5,
+          -0.85,
+          5
+        ]
+      ],
+      "material": {
+        "albedo": [
+          0.5,
+          0.5,
+          0.5
+        ]
+      }
+    }
+  ]
+}

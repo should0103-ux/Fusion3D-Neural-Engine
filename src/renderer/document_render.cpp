@@ -1,4 +1,5 @@
 #include "fusion3d/motion_blur.hpp"
+#include "fusion3d/cycles_xml.hpp"
 #include <filesystem>
 #include <cstdio>
 #include <iostream>
@@ -9,6 +10,8 @@
 int main(int argc,char** argv){
  using namespace fusion3d;
  try{
+  bool cycles=argc>1&&std::string(argv[1])=="--cycles-xml";
+  if(cycles){--argc;++argv;}
   if(argc!=3&&argc!=5)throw std::invalid_argument("Usage: FusionDocumentRender scene.json output-directory [firstFrame lastFrameInclusive]");
   std::ifstream file(argv[1]);if(!file)throw std::runtime_error("Scene file not found");Json doc;file>>doc;
   auto& settings=doc.at("render");int w=settings.at("width").get<int>(),h=settings.at("height").get<int>(),fps=settings.at("fps").get<int>(),count=settings.at("frames").get<int>(),samples=settings.at("samples").get<int>();
@@ -70,6 +73,11 @@ int main(int argc,char** argv){
 #endif
   std::filesystem::path dir=argv[2];std::filesystem::create_directories(dir);
   for(int i=first;i<=last;i++){
+   if(cycles){
+    char name[32];std::snprintf(name,sizeof name,"frame%05d.xml",i);
+    if(shutter>0&&temporal>1)throw std::invalid_argument("Cycles bridge: temporal motion blur not supported yet");
+    std::ofstream out(dir/name);writeCyclesXML(out,documentFrame(doc,float(i)/fps*speed,resolve,textures,animated),w,h);continue;
+   }
    auto pixels=renderTemporal(shutterTimes(doc,i,fps,speed,shutter,temporal),w,h,samples,[&](float t){return documentFrame(doc,t,resolve,textures,animated);},0,denoise,useOIDN);
    char name[32];std::snprintf(name,sizeof name,"frame%05d.ppm",i);saveRayImage((dir/name).string(),w,h,pixels);
   }

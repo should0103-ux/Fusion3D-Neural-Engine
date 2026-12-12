@@ -9,6 +9,10 @@ jobs:
       - run: cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DFUSION3D_REQUIRE_EMBREE=ON -DFUSION3D_REQUIRE_COMPUTE=ON -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
+      - name: Verify standalone Cycles XML bridge
+        run: |
+          build/FusionDocumentRender --cycles-xml assets/scenes/cycles-study.json build/cycles-xml 0 11
+          python3 scripts/cycles_xml_check.py build/cycles-xml
       - name: Record accelerator benchmark
         run: |
           set -o pipefail

@@ -16,3 +16,5 @@ Blender's main source is GPL-2.0-or-later; standalone Cycles is Apache-2.0 accor
 
 ## Open Image Denoise (optional)
 Upstream RenderKit OIDN, Apache-2.0: https://github.com/RenderKit/oidn. Optional native CPU RT neural filter via C++ API, linear HDR color, optional normal/albedo guides for sharp single-time frames, color-only for motion blur and depth of field. Build with FUSION3D_REQUIRE_OIDN=ON and compatible SDK CMAKE_PREFIX_PATH. Set render.neuralDenoise=true; existing native bilateral filter remains available. Separate CI attempts upstream v2.5.1 release and tests synthetic error reduction and MP4 export. Real integration results pending. No Blender runtime required; OIDN is a standalone library, not Cycles itself. No temporal consistency guarantee.
+
+Exact user-provided BlenderVR/blender and UnrealEngine/UnrealEngine repositories inspected; see docs/CYCLES_BRIDGE.md for findings and optional modern standalone Cycles interoperability. No entire engine fork copied. OIDN build and neural filter workflow passed (run 48952562835).

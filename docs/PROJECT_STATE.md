@@ -33,3 +33,5 @@ Actual pretrained MediaPipe pose inference passed in run 48951616226, publishing
 TripoSR full object generation and texture export verified (run 48951616201); native full-orbit test remains pending. Optional Wan VACE local video refinement adapter added, actual inference requires CUDA and weights. Blender/Cycles and Unreal source reuse policy documented; no source from either engine incorporated. Original editable native pipeline retained.
 
 TripoSR actual generated asset CPU/Vulkan full-orbit workflow passed (run 48951910784). Integrated optional upstream Open Image Denoise neural filter in native linear HDR render path; actual OIDN build and inference tests pending. Existing denoiser remains available.
+
+OIDN actual neural filter and native export workflow passed (48952562835). Inspected supplied UnrealEngine/UnrealEngine and BlenderVR/blender licensing and build information. Added optional modern standalone Cycles XML bridge and executable launcher; XML contract CI and real Cycles renderer execution still pending. No Unreal source copied. Full native engine remains independent.

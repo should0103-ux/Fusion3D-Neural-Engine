@@ -1,0 +1,30 @@
+"""Optional standalone Cycles backend; native timeline remains authoritative."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+def run(scene,output,renderer,cycles,first=0,last=0):
+    scene=Path(scene).resolve(strict=True);output=Path(output).resolve()
+    renderer=Path(renderer).resolve(strict=True);cycles=Path(cycles).resolve(strict=True)
+    if output.exists():raise FileExistsError("Choose a new directory")
+    settings=json.loads(scene.read_text())["render"]
+    if not 0<=first<=last<settings["frames"] or last-first>=240:raise ValueError("Invalid frame range")
+    output.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="fusion-cycles-",dir=output.parent) as t:
+        work=Path(t)/"delivery";work.mkdir()
+        subprocess.run([str(renderer),"--cycles-xml",str(scene),str(work),str(first),str(last)],check=True,timeout=600)
+        for i in range(first,last+1):
+            xml=work/f"frame{i:05d}.xml";png=work/f"frame{i:05d}.png"
+            if ET.parse(xml).getroot().tag!="cycles":raise ValueError("Invalid scene XML")
+            subprocess.run([str(cycles),"--samples",str(settings["samples"]),"--output",str(png),str(xml)],check=True,timeout=600)
+            if not png.is_file() or png.stat().st_size<100:raise RuntimeError("Cycles produced no image")
+            with png.open("rb") as f:
+                if f.read(8)!=b"\x89PNG\r\n\x1a\n":raise RuntimeError("Invalid PNG")
+        work.rename(output)
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("scene");p.add_argument("output")
+    p.add_argument("--renderer",default="build/FusionDocumentRender");p.add_argument("--cycles",required=True)
+    p.add_argument("--first",type=int,default=0);p.add_argument("--last",type=int,default=0)
+    a=p.parse_args();run(a.scene,a.output,a.renderer,a.cycles,a.first,a.last)
