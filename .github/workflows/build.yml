@@ -38,6 +38,7 @@ jobs:
         run: |
           node --check editor/editor.mjs
           node editor/scene.test.mjs
+          python3 editor/server_test.py build/FusionDocumentRender
           ffmpeg -hide_banner -loglevel error -i build/studio-frames/frame00000.ppm -frames:v 1 fusion-studio.png
       - name: Export imported skeletal clip
         run: |
