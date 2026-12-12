@@ -9,6 +9,13 @@ root=Path(sys.argv[1]);r=json.loads((root/"report.json").read_text())
 assert r["source_asset_based"] and not r["human_generated_from_prompt"]
 assert r["vertex_count"]>1000 and r["bone_count"]>=15 and r["action_count"]>=1 and r["packed_images"]>=1
 assert r["bone_motion_max"]>1e-5
+if "--require-cinematic" in sys.argv:
+    assert r["cinematic_camera_motion"]
+    states=r["camera_states"]
+    assert [v["camera"] for v in states]==["Wide","Wide","Three-quarter","Three-quarter"]
+    for x,y in ((states[0],states[1]),(states[2],states[3])):
+        assert x["dof"] and y["dof"] and min(x["focus_distance"],y["focus_distance"])>0
+        assert y["lens"]>x["lens"] and sum((a-b)**2 for a,b in zip(x["location"],y["location"]))>1e-6
 assert hashlib.sha256((root/"character.blend").read_bytes()).hexdigest()==r["blend_sha256"]
 paths=[root/"frames"/f"frame{i:05d}.png" for i in range(1,r["frame_count"]+1)]
 assert len(list((root/"frames").glob("*.png")))==len(paths)
@@ -17,6 +24,9 @@ assert all(im.size==(192,256) and max(ImageStat.Stat(im).stddev)>8 for im in ima
 cut=r["shot_cut"]-1
 difference=sum(ImageStat.Stat(ImageChops.difference(images[cut-1],images[cut])).mean)/3
 assert difference>1, difference
+if "--require-cinematic" in sys.argv:
+    for x,y in ((images[0],images[cut-1]),(images[cut],images[-1])):
+        assert sum(ImageStat.Stat(ImageChops.difference(x,y)).mean)/3>1
 subprocess.run(["ffmpeg","-v","error","-framerate",str(r["fps"]),"-start_number","1","-i",str(root/"frames/frame%05d.png"),"-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",str(root/"video.mp4")],check=True)
 subprocess.run(["ffmpeg","-v","error","-i",str(root/"video.mp4"),"-f","null","-"],check=True)
 probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=nb_frames,width,height","-of","json",str(root/"video.mp4")]))
