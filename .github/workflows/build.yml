@@ -205,6 +205,7 @@ jobs:
           node editor/scene.test.mjs
           python3 editor/ai_scene_test.py
           python3 scripts/dialogue_test.py
+          python3 scripts/face_capture_test.py
           python3 scripts/neural_asset_test.py
           python3 scripts/neural_asset_orbit_test.py
           /usr/bin/python3 scripts/video_refine_test.py

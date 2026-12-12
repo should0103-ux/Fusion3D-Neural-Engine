@@ -51,3 +51,5 @@ Optional neural pose candidate detection added (33 estimated points to 19 named 
 Pose-to-mesh similarity alignment with supplied noncoplanar correspondences, residual rejection, proper rotation and editable binding implemented. Automatic correspondence detection and neutral pose fitting still open.
 
 Real TripoSR textured object generation verified (run 48951616201). Optional masked video diffusion adapter implemented using Wan VACE; actual inference, quality and 3D-consistent integration remain open. No original acceptance gates removed.
+
+Facial expression capture via MediaPipe and editable explicit morph mapping implemented; existing authored facial morphs required. Real model smoke test pending; complete facial rig creation, accurate performance capture and high-quality character generation remain open.
