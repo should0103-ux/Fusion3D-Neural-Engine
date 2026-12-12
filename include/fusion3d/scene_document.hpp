@@ -37,9 +37,12 @@ using TextureResolver=std::function<std::shared_ptr<const Texture>(const std::st
 inline Surface documentMaterial(const Json& j,float time=0,const TextureResolver& textures={}){
  Surface s;s.albedo=animatedVector(j.value("albedo",Json::array({.8,.8,.8})),time);s.metallic=animatedScalar(j.value("metallic",Json(0)),time);s.roughness=animatedScalar(j.value("roughness",Json(.5)),time);
  if(s.metallic<0||s.metallic>1||s.roughness<0||s.roughness>1||s.albedo.x<0||s.albedo.y<0||s.albedo.z<0||s.albedo.x>1||s.albedo.y>1||s.albedo.z>1)throw std::invalid_argument("Material values must be in [0,1]");
- for(auto [key,map]:{std::pair{"colorMap",&s.colorMap},std::pair{"roughnessMap",&s.roughnessMap},std::pair{"metallicMap",&s.metallicMap}}){
+ for(auto [key,map]:{std::pair{"colorMap",&s.colorMap},std::pair{"roughnessMap",&s.roughnessMap},std::pair{"metallicMap",&s.metallicMap},std::pair{"normalMap",&s.normalMap}}){
   if(j.contains(key)){if(!textures)throw std::invalid_argument("Texture resolver missing");*map=textures(j.at(key).get<std::string>());if(!*map)throw std::runtime_error("Texture not loaded");}
  }
+ s.normalStrength=animatedScalar(j.value("normalStrength",Json(1)),time);
+ s.emission=animatedVector(j.value("emission",Json::array({0,0,0})),time);
+ if(s.normalStrength<0||s.normalStrength>4||s.emission.x<0||s.emission.y<0||s.emission.z<0)throw std::invalid_argument("Invalid emission or normal strength");
  return s;
 }
 inline glm::vec3 glmVector(V3 v){return {v.x,v.y,v.z};}
@@ -117,7 +120,17 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
  frame.camera.position=animatedVector(cam.at("position"),time);frame.camera.target=animatedVector(cam.at("target"),time);frame.camera.verticalFov=animatedScalar(cam.value("fov",Json(60)),time);
  frame.camera.apertureRadius=animatedScalar(cam.value("apertureRadius",Json(0)),time);
  frame.camera.focusDistance=animatedScalar(cam.value("focusDistance",Json(5)),time);
- if(doc.contains("light")){const auto& l=doc.at("light");frame.world.light.position=animatedVector(l.at("position"),time);frame.world.light.power=animatedVector(l.at("power"),time);}
+ auto readLight=[&](const Json& l){
+  PointLight light;light.position=animatedVector(l.at("position"),time);light.power=animatedVector(l.at("power"),time);
+  light.radius=animatedScalar(l.value("radius",Json(0)),time);
+  if(light.radius<0||light.power.x<0||light.power.y<0||light.power.z<0)throw std::invalid_argument("Invalid light settings");
+  return light;
+ };
+ if(doc.contains("light"))frame.world.light=readLight(doc.at("light"));
+ if(doc.contains("lights")){
+  if(!doc.at("lights").is_array())throw std::invalid_argument("Expected light array");
+  for(const auto& light:doc.at("lights"))frame.world.additionalLights.push_back(readLight(light));
+ }
  for(const auto& obj:doc.at("objects")){
   auto kind=obj.at("type").get<std::string>();auto material=documentMaterial(obj.value("material",Json::object()),time,textures);
   if(kind=="sphere"){
