@@ -7,6 +7,11 @@ export function sample(value,t,fallback){
  if(t<=keys[0].time)return clone(keys[0].value);
  for(let i=1;i<keys.length;i++)if(t<=keys[i].time){
   const a=keys[i-1],b=keys[i];let u=(t-a.time)/(b.time-a.time);
+  if(a.interpolation==="cubic"){
+   const dt=b.time-a.time,u2=u*u,u3=u2*u;
+   const h=(p,q,m,n)=>(2*u3-3*u2+1)*p+(u3-2*u2+u)*dt*m+(-2*u3+3*u2)*q+(u3-u2)*dt*n;
+   return Array.isArray(a.value)?a.value.map((p,j)=>h(p,b.value[j],a.outTangent?.[j]??0,b.inTangent?.[j]??0)):h(a.value,b.value,a.outTangent??0,b.inTangent??0);
+  }
   if(a.interpolation==="step")u=u>=1?1:0;
   else if(a.interpolation==="smooth")u=u*u*(3-2*u);
   return Array.isArray(a.value)?a.value.map((x,j)=>x+(b.value[j]-x)*u):a.value+(b.value-a.value)*u;
