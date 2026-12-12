@@ -1,0 +1,7 @@
+# Rectified stereo surface reconstruction
+
+The optional OpenCV module scripts/stereo_surface.py takes two rectified, synchronized images of a static scene with a known positive horizontal camera baseline and centered pinhole calibration (width, height, focalPixels). The right view must be displaced to the right of the left view with parallel orientation.
+
+Run python scripts/stereo_surface.py calibration.json left.png right.png stereo-project --baseline 0.2 --disparities 64 --stride 2 . Baseline is in the desired world units. The output contains a textured OBJ, a copy of the left image, editable scene JSON and a reconstruction report. Use the Assimp-enabled native renderer for textured OBJ import.
+
+Stereo SGBM disparity uses left-right consistency filtering; depth is focal length times baseline divided by disparity. The mesh is a sampled image-grid surface, with triangles rejected across missing depths or large relative depth jumps. It covers only surfaces observed in the left image with valid stereo correspondence. Hidden geometry, nonrectified cameras, moving subjects, uncalibrated scale, transparent objects and low-texture regions are not reconstructed reliably. This is not a conversion of arbitrary sparse SfM point clouds into watertight meshes, and does not solve camera rectification automatically. Synthetic tests check known disparity, depth discontinuities, surface winding, UVs and a native render. Real-world accuracy remains unverified.

@@ -25,3 +25,5 @@ Reference analysis: candidate hard cuts, approximate 2D dominant motion and auth
 Calibrated known-landmark PnP camera recovery and editable pose tracks are implemented. Uncalibrated structure-from-motion, moving-object separation and real reference benchmarks are pending.
 
 Calibrated two-view sparse structure from motion is implemented. Metric scale, dense meshing, multiview bundle adjustment and real footage validation remain pending.
+
+Rectified stereo dense depth and textured surface meshing are implemented for known-baseline image pairs; integration with arbitrary SfM views and hidden geometry recovery remain open.

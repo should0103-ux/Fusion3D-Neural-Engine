@@ -47,6 +47,7 @@ jobs:
           /usr/bin/python3 scripts/reference_analysis_test.py
           /usr/bin/python3 scripts/camera_recovery_test.py
           /usr/bin/python3 scripts/sparse_sfm_test.py
+          /usr/bin/python3 scripts/stereo_surface_test.py
           python3 scripts/reference_timing_test.py
           ffmpeg -hide_banner -loglevel error -i build/studio-frames/frame00000.ppm -frames:v 1 fusion-studio.png
       - name: Export imported skeletal clip
@@ -105,6 +106,12 @@ jobs:
           cp build/recovered-camera/recovered-camera.mp4 fusion-recovered-camera.mp4
           cp build/recovered-camera/poses.json fusion-camera-poses.json
           ffmpeg -v error -i fusion-recovered-camera.mp4 -f null -
+      - name: Verify textured stereo surface render
+        run: |
+          /usr/bin/python3 scripts/stereo_surface_test.py build/FusionDocumentRender build/stereo-project
+          ffmpeg -hide_banner -loglevel error -i build/stereo-project/frames/frame00000.ppm -frames:v 1 fusion-stereo-surface.png
+          cp build/stereo-project/surface.obj fusion-stereo-surface.obj
+          cp build/stereo-project/texture.png fusion-stereo-texture.png
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -134,5 +141,8 @@ jobs:
             fusion-reconstructed.obj
             fusion-recovered-camera.mp4
             fusion-camera-poses.json
+            fusion-stereo-surface.png
+            fusion-stereo-surface.obj
+            fusion-stereo-texture.png
           retention-days: 7
           if-no-files-found: error
