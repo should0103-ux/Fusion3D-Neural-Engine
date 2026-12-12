@@ -15,7 +15,7 @@ inline V3 times(V3 a,float b){return {a.x*b,a.y*b,a.z*b};}
 inline V3 mul(V3 a,V3 b){return {a.x*b.x,a.y*b.y,a.z*b.z};}
 inline V3 reflect(V3 d,V3 n){return sub(d,times(n,2*dot(d,n)));}
 struct Ray{V3 origin,direction;};
-struct Surface{V3 albedo{.8f,.8f,.8f};float metallic=0,roughness=.5f;std::shared_ptr<const Texture> colorMap,roughnessMap,metallicMap,normalMap;float normalStrength=1;V3 emission{};float transmission=0,ior=1.5f;bool smooth=false;};
+struct Surface{V3 albedo{.8f,.8f,.8f};float metallic=0,roughness=.5f;std::shared_ptr<const Texture> colorMap,roughnessMap,metallicMap,normalMap;float normalStrength=1;V3 emission{};float transmission=0,ior=1.5f;bool smooth=false;float subsurface=0;V3 scatterColor{1,.45f,.25f};float scatterDistance=.08f;};
 struct Sphere{V3 center;float radius;Surface material;};
 struct Triangle{V3 a,b,c;Surface material;std::array<std::array<float,2>,3> uv{};std::array<V3,3> normals{};bool smooth=false;};
 struct RayHit{float t=1e30f;V3 normal{};Surface material{};V3 geometricNormal{};bool frontFace=true;};
@@ -236,6 +236,21 @@ inline V3 trace(const RayWorld& world,Ray r,int depth,std::mt19937& rng){
   auto delta=sub(target,p);float d2=dot(delta,delta);if(d2<=.0001f)return;
   float d=std::sqrt(d2);auto l=times(delta,1/d);
   float nl=std::max(0.f,dot(h.normal,l)),nv=std::max(0.f,dot(h.normal,view));
+  // Thin-layer approximation: probe thickness along the light direction from inside.
+  if(m.subsurface>0&&metal<1&&h.frontFace&&dot(h.geometricNormal,l)<0){
+   float back=std::max(0.f,-dot(h.geometricNormal,l));
+   auto inside=plus(p,times(h.geometricNormal,-.002f));
+   RayHit exit;exit.t=d;
+   if(world.hit({inside,l},exit)&&!exit.frontFace){
+    auto outside=plus(inside,times(l,exit.t+.003f));
+    RayHit blocker;blocker.t=d-exit.t-.004f;
+    if(blocker.t>0&&!world.hit({outside,l},blocker)){
+     auto attenuation=[&](float c){return std::exp(-exit.t/(m.scatterDistance*std::max(.01f,c)));};
+     V3 tint{attenuation(m.scatterColor.x),attenuation(m.scatterColor.y),attenuation(m.scatterColor.z)};
+     direct=plus(direct,times(mul(mul(m.albedo,tint),lamp.power),m.subsurface*(1-metal)*back/(3.14159265f*d2)));
+    }
+   }
+  }
   if(nl<=0||nv<=0||dot(h.geometricNormal,l)<=0)return;
   RayHit shadow;shadow.t=d-.003f;if(world.hit({o,l},shadow))return;
   V3 f0=plus(times({.04f,.04f,.04f},1-metal),times(m.albedo,metal)),F=f0,spec{};
@@ -248,7 +263,7 @@ inline V3 trace(const RayWorld& world,Ray r,int depth,std::mt19937& rng){
    F=plus(f0,times(sub({1,1,1},f0),std::pow(1-vh,5.f)));
    spec=times(F,D*G1(nl)*G1(nv)/std::max(.00001f,4*nl*nv));
   }
-  auto diffuse=times(mul(m.albedo,sub({1,1,1},F)),(1-metal)/3.14159265f);
+  auto diffuse=times(mul(m.albedo,sub({1,1,1},F)),(1-metal)*(1-.25f*m.subsurface)/3.14159265f);
   direct=plus(direct,times(mul(plus(diffuse,spec),lamp.power),nl/d2));
  };
  illuminate(world.light);for(const auto& light:world.additionalLights)illuminate(light);
