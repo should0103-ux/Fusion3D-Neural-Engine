@@ -1,0 +1,203 @@
+{
+  "render": {
+    "width": 96,
+    "height": 96,
+    "fps": 8,
+    "frames": 9,
+    "samples": 4
+  },
+  "camera": {
+    "position": [
+      0,
+      1,
+      -5
+    ],
+    "target": [
+      0,
+      1,
+      0
+    ]
+  },
+  "objects": [
+    {
+      "type": "mesh",
+      "name": "Native weighted ribbon",
+      "vertices": [
+        [
+          -0.3,
+          0,
+          0
+        ],
+        [
+          0.3,
+          0,
+          0
+        ],
+        [
+          -0.3,
+          1,
+          0
+        ],
+        [
+          0.3,
+          1,
+          0
+        ],
+        [
+          -0.3,
+          2,
+          0
+        ],
+        [
+          0.3,
+          2,
+          0
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          1,
+          3,
+          2
+        ],
+        [
+          2,
+          3,
+          4
+        ],
+        [
+          3,
+          5,
+          4
+        ]
+      ],
+      "material": {
+        "albedo": [
+          0.25,
+          0.5,
+          0.8
+        ],
+        "roughness": 0.5
+      },
+      "rig": {
+        "joints": [
+          {
+            "name": "root",
+            "parent": -1,
+            "translation": {
+              "keys": [
+                {
+                  "time": 0,
+                  "value": [
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                {
+                  "time": 1,
+                  "value": [
+                    0.3,
+                    0,
+                    0.1
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "tip",
+            "parent": 0,
+            "bindTranslation": [
+              0,
+              1,
+              0
+            ],
+            "quaternion": {
+              "keys": [
+                {
+                  "time": 0,
+                  "value": [
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "interpolation": "smooth"
+                },
+                {
+                  "time": 1,
+                  "value": [
+                    0.9238795325,
+                    0,
+                    0,
+                    0.3826834324
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "weights": [
+          {
+            "joints": [
+              0
+            ],
+            "values": [
+              1
+            ]
+          },
+          {
+            "joints": [
+              0
+            ],
+            "values": [
+              1
+            ]
+          },
+          {
+            "joints": [
+              0,
+              1
+            ],
+            "values": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "joints": [
+              0,
+              1
+            ],
+            "values": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "joints": [
+              1
+            ],
+            "values": [
+              1
+            ]
+          },
+          {
+            "joints": [
+              1
+            ],
+            "values": [
+              1
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
