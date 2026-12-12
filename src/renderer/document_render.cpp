@@ -4,7 +4,7 @@
 #include <iostream>
 #include <map>
 #ifdef FUSION_DOCUMENT_ASSIMP
-#include "fusion3d/asset_import.hpp"
+#include "fusion3d/animated_asset.hpp"
 #endif
 int main(int argc,char** argv){
  using namespace fusion3d;
@@ -44,9 +44,22 @@ int main(int argc,char** argv){
 #endif
    return cache.emplace(p,std::move(parts)).first->second;
   };
+  AnimatedMeshResolver animated;
+#ifdef FUSION_DOCUMENT_ASSIMP
+  std::map<std::filesystem::path,std::unique_ptr<AnimatedAsset>> animatedCache;
+  animated=[&](const std::string& name,unsigned clip,float seconds,bool loop){
+   auto path=assetPath(name);auto& asset=animatedCache[path];
+   if(!asset)asset=std::make_unique<AnimatedAsset>(path.string());
+   std::vector<DocumentMeshPart> parts;
+   for(auto& part:asset->sample(clip,seconds,loop)){
+    auto c=part.material.color;parts.push_back({std::move(part.mesh),{c.r/255.f,c.g/255.f,c.b/255.f}});
+   }
+   return parts;
+  };
+#endif
   std::filesystem::path dir=argv[2];std::filesystem::create_directories(dir);
   for(int i=0;i<count;i++){
-   auto frame=documentFrame(doc,float(i)/fps*speed,resolve,textures);auto pixels=rayImage(frame.world,frame.camera,w,h,samples);
+   auto frame=documentFrame(doc,float(i)/fps*speed,resolve,textures,animated);auto pixels=rayImage(frame.world,frame.camera,w,h,samples);
    char name[32];std::snprintf(name,sizeof name,"frame%05d.ppm",i);saveRayImage((dir/name).string(),w,h,pixels);
   }
   std::cout<<"Rendered "<<count<<" frames\n";
