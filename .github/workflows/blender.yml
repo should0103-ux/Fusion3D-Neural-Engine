@@ -9,6 +9,7 @@ on:
       - 'scripts/blender_character*.py'
       - 'scripts/blender_native_rig.py'
       - 'assets/scenes/native-rig-transfer.json'
+      - 'assets/scenes/native-rig-rotated-bind.json'
       - 'scripts/blender_studio_delivery.py'
       - 'scripts/production_audio.py'
       - 'scripts/production_captions.py'
@@ -65,6 +66,10 @@ jobs:
           build/FusionDocumentRender --cycles-xml assets/scenes/native-rig-transfer.json native-rig-xml 0 8
           blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_native_rig.py -- assets/scenes/native-rig-transfer.json native-rig-xml native-rig-transfer
           blender-4.5.3-linux-x64/blender -b native-rig-transfer/native-rig.blend --python-exit-code 1 --python-expr "import bpy; a=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE'); assert len(a.data.bones)==2 and a.animation_data.action; assert any(m.type=='ARMATURE' for o in bpy.context.scene.objects if o.type=='MESH' for m in o.modifiers)"
+      - name: Verify rotated bind joints and cubic tracks against native evaluation
+        run: |
+          build/FusionDocumentRender --cycles-xml assets/scenes/native-rig-rotated-bind.json native-rotated-xml 0 8
+          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_native_rig.py -- assets/scenes/native-rig-rotated-bind.json native-rotated-xml native-rotated-transfer
       - name: Install video encoder
         run: sudo apt-get install -y ffmpeg espeak-ng
       - name: Download separately licensed clothed character
@@ -92,6 +97,7 @@ jobs:
             interchange-lit.usda
             blender-lit/
             native-rig-transfer/
+            native-rotated-transfer/
             character-studio/
             character-extended/report.json
             character-extended/character.blend
