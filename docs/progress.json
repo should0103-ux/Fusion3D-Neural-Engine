@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "900f2b0a92722aaca579dc807c233f040c4a6ca3",
+  "as_of_commit": "f7ded16a42049d6a6d4c098889d4cd178c2c412a",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -97,19 +97,19 @@
       "id": "G16",
       "title": "Persistent world and character continuity",
       "score": 1,
-      "evidence": "World library unit and actual pinned multi-shot production jobs passed in 48991271480; full workflow still running at check. Automatic semantic identity management remains open."
+      "evidence": "World registry and full engine/production CI 48991271480 passed; automatic semantic identity remains open"
     },
     {
       "id": "G17",
       "title": "Professional unified editor",
       "score": 1,
-      "evidence": "Local browser editor prototype; bounded undo/redo and rollback implemented, tests pending. Complete modeling, timeline, rig tools and device workflow remain."
+      "evidence": "Undo/redo CI 48991693418 passed; keyframe retiming, deletion and interpolation independent-tools job 48992233516 passed; professional editor and complete browser interaction acceptance remain open"
     },
     {
       "id": "G18",
       "title": "Direct Blender and licensed Unreal integration",
       "score": 1,
-      "evidence": "Actual Blender 4.5.3 import, editable blend reopen, camera motion and Cycles renders passed (48990851737). Native rigs/lights and Unreal runtime remain open."
+      "evidence": "Actual Blender app CI 48990851737 passed; opt-in point light USD export/import implemented, new Blender CI 48992379379 pending; native rig and Unreal runtime remain open"
     },
     {
       "id": "G19",
@@ -140,9 +140,13 @@
     48955098219,
     48990243178,
     48990851737,
-    48990851688
+    48990851688,
+    48991271480,
+    48991693418
   ],
   "pending_runs": [
-    48991271480
+    48992233516,
+    48992379379,
+    48992379423
   ]
 }
