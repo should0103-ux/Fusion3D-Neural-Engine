@@ -121,3 +121,22 @@ export class SceneHistory {
  }
  clear(){this.past=[];this.future=[];}
 }
+
+/** Return a new track. Retiming never silently overwrites an existing key. */
+export function editTrackKey(track,index,operation,value){
+ if(!Array.isArray(track?.keys)||!Number.isInteger(index)||index<0||index>=track.keys.length)throw Error("Select an existing keyframe");
+ const next=clone(track),keys=next.keys,key=keys[index];
+ if(operation==="remove"){
+  if(keys.length===1)return clone(key.value);
+  keys.splice(index,1);
+ }else if(operation==="move"){
+  if(!Number.isFinite(value)||value<0)throw Error("Invalid keyframe time");
+  const t=Math.round(value*10000)/10000;
+  if(keys.some((k,i)=>i!==index&&Math.abs(k.time-t)<1e-8))throw Error("A keyframe already exists at this time");
+  key.time=t;keys.sort((a,b)=>a.time-b.time);
+ }else if(operation==="interpolation"){
+  if(!["linear","step","smooth","cubic"].includes(value))throw Error("Unknown interpolation");
+  key.interpolation=value;
+ }else throw Error("Unknown keyframe operation");
+ return next;
+}
