@@ -33,14 +33,20 @@ int main(int argc,char** argv){
 #ifdef FUSION_DOCUMENT_ASSIMP
   std::map<std::pair<std::filesystem::path,std::string>,std::shared_ptr<const Texture>> embeddedCache;
   auto documentPart=[&](ImportedPart& part,const std::filesystem::path& path){
-   auto c=part.material.color;std::shared_ptr<const Texture> image;
-   if(!part.embeddedColorPNG.empty()){
-    auto key=std::make_pair(path,part.embeddedColorName);
-    auto it=embeddedCache.find(key);
-    if(it==embeddedCache.end())it=embeddedCache.emplace(key,std::make_shared<const Texture>(Texture::loadPNGMemory(part.embeddedColorPNG))).first;
-    image=it->second;
-   }
-   return DocumentMeshPart{std::move(part.mesh),part.baseColor.value_or(V3{c.r/255.f,c.g/255.f,c.b/255.f}),part.metallic,part.roughness,part.emission,image};
+   auto c=part.material.color;
+   auto load=[&](const std::string& name,const std::vector<unsigned char>& bytes,int channel=-1)->std::shared_ptr<const Texture>{
+    if(bytes.empty())return {};
+    auto key=std::make_pair(path,name+":"+std::to_string(channel));
+    if(auto it=embeddedCache.find(key);it!=embeddedCache.end())return it->second;
+    auto raw=Texture::loadPNGMemory(bytes);
+    if(channel<0)return embeddedCache.emplace(key,std::make_shared<const Texture>(std::move(raw))).first->second;
+    std::vector<RGB> pixels;pixels.reserve(raw.pixels().size());
+    for(auto pixel:raw.pixels()){auto v=channel==1?pixel.g:pixel.b;pixels.push_back({v,v,v});}
+    return embeddedCache.emplace(key,std::make_shared<const Texture>(raw.width(),raw.height(),std::move(pixels))).first->second;
+   };
+   return DocumentMeshPart{std::move(part.mesh),part.baseColor.value_or(V3{c.r/255.f,c.g/255.f,c.b/255.f}),part.metallic,part.roughness,part.emission,
+    load(part.embeddedColorName,part.embeddedColorPNG),load(part.packedMetalRough.name,part.packedMetalRough.bytes,2),
+    load(part.packedMetalRough.name,part.packedMetalRough.bytes,1),load(part.normalPNG.name,part.normalPNG.bytes),part.normalStrength};
   };
 #endif
   MeshResolver resolve=[&](const std::string& name)->const std::vector<DocumentMeshPart>&{

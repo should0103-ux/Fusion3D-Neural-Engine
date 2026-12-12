@@ -272,7 +272,7 @@ inline Mesh attachMesh(Mesh mesh,const Transform& local,const Json& attachment,c
  return mesh;
 }
 struct DocumentFrame{RayWorld world;CinematicCamera camera;};
-struct DocumentMeshPart{Mesh mesh;V3 albedo{.8f,.8f,.8f};std::optional<float> metallic,roughness;std::optional<V3> emission;std::shared_ptr<const Texture> importedColorMap;};
+struct DocumentMeshPart{Mesh mesh;V3 albedo{.8f,.8f,.8f};std::optional<float> metallic,roughness;std::optional<V3> emission;std::shared_ptr<const Texture> importedColorMap,importedMetallicMap,importedRoughnessMap,importedNormalMap;std::optional<float> importedNormalStrength;};
 using MeshResolver=std::function<const std::vector<DocumentMeshPart>&(const std::string&)>;
 using AnimatedMeshResolver=std::function<std::vector<DocumentMeshPart>(const std::string&,unsigned,float,bool)>;
 inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver& resolve={},const TextureResolver& textures={},const AnimatedMeshResolver& animated={}){
@@ -384,6 +384,9 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
     auto surface=material;const auto authored=obj.value("material",Json::object());
     if(!authored.contains("albedo"))surface.albedo=surface.colorMap?V3{1,1,1}:part.albedo;
     if(!authored.contains("colorMap")&&part.importedColorMap)surface.colorMap=part.importedColorMap;
+    if(!authored.contains("metallicMap")&&part.importedMetallicMap)surface.metallicMap=part.importedMetallicMap;
+    if(!authored.contains("roughnessMap")&&part.importedRoughnessMap)surface.roughnessMap=part.importedRoughnessMap;
+    if(!authored.contains("normalMap")&&part.importedNormalMap){surface.normalMap=part.importedNormalMap;if(!authored.contains("normalStrength")&&part.importedNormalStrength)surface.normalStrength=*part.importedNormalStrength;}
     if(!authored.contains("metallic")&&part.metallic)surface.metallic=*part.metallic;
     if(!authored.contains("roughness")&&part.roughness)surface.roughness=*part.roughness;
     if(!authored.contains("emission")&&part.emission)surface.emission=*part.emission;

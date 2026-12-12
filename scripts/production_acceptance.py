@@ -158,6 +158,29 @@ def main():
             assert pixels==b"\xff\x20\x20\x20\x20\xff"*2
             assert len(xml.find("state/mesh").get("UV").split())==6
         print("Embedded PNG base color and UVs verified in static and animated export")
+        # Same source PNG with distinct RGB channels isolates packed-map channel selection.
+        gltf["materials"][0]["pbrMetallicRoughness"]["metallicRoughnessTexture"]={"index":0}
+        gltf["materials"][0]["normalTexture"]={"index":0,"scale":.65}
+        (root/"packed.glb").write_bytes(make_glb(gltf,textured_blob))
+        doc=json.loads(json.dumps(material_scene))
+        doc["objects"][0]["asset"]="packed.glb"
+        for mode in ("animated","static"):
+            if mode=="static":doc["objects"][0].pop("clip");doc["objects"][0].pop("loop")
+            label=mode+"-packed";m=exported_material(doc,label)
+            check_factor(m,"metallic",.35);check_factor(m,"roughness",.23)
+            xml=ET.parse(root/label/"frame00000.xml").getroot()
+            textures={t.get("name"):t for t in xml.findall("shader/image_texture")}
+            assert set(textures)=={"tex0","tex1","tex2","tex3"},textures
+            for key,expected in (("tex1",bytes([32,32,32,32,32,32])*2),
+                                 ("tex2",bytes([32,32,32,255,255,255])*2),
+                                 ("tex3",bytes([255,32,32,32,32,255])*2)):
+                t=textures[key];assert t.get("colorspace")=="data"
+                raw=subprocess.check_output(["ffmpeg","-v","error","-i",str(root/label/t.get("filename")),"-f","rawvideo","-pix_fmt","rgb24","-"])
+                assert raw==expected,(key,raw)
+            normal=xml.find("shader/normal_map")
+            assert normal is not None and abs(float(normal.get("strength"))-.65)<1e-5
+        print("Packed GLB roughness G, metallic B, normal RGB and strength verified")
+
         gltf["buffers"][0]["uri"]="external.bin"
         for bad_glb in (make_glb(gltf,blob),glb[:-1]):
             try:validate_glb(bad_glb)

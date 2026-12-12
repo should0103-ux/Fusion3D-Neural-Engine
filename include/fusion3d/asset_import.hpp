@@ -4,11 +4,13 @@
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
 #include <assimp/material.h>
+#include <assimp/GltfMaterial.h>
 #include <string>
 #include <optional>
 #include <cstring>
 namespace fusion3d {
-struct ImportedPart {std::string name;Mesh mesh;Material material;std::optional<V3> baseColor,emission;std::optional<float> metallic,roughness;std::string embeddedColorName;std::vector<unsigned char> embeddedColorPNG;};
+struct EmbeddedPNG{std::string name;std::vector<unsigned char> bytes;};
+struct ImportedPart {std::string name;Mesh mesh;Material material;std::optional<V3> baseColor,emission;std::optional<float> metallic,roughness;std::string embeddedColorName;std::vector<unsigned char> embeddedColorPNG;EmbeddedPNG packedMetalRough,normalPNG;std::optional<float> normalStrength;};
 using ImportedAsset=std::vector<ImportedPart>;
 inline ImportedAsset convertAsset(const aiScene* scene){
  if(!scene||!scene->HasMeshes())throw std::runtime_error("Asset has no meshes");
@@ -28,19 +30,33 @@ inline ImportedAsset convertAsset(const aiScene* scene){
     auto linear=[](float x){return std::clamp(std::isfinite(x)?x:0.f,0.f,1.f);};
     p.baseColor=V3{linear(color.r),linear(color.g),linear(color.b)};
    }
-   // Embedded PNG, UV0 only. External and other image formats remain unsupported.
-   aiString imageName;unsigned uvIndex=0;aiTextureMapping mapping=aiTextureMapping_UV;
-   if(mat->GetTexture(aiTextureType_BASE_COLOR,0,&imageName,&mapping,&uvIndex)==AI_SUCCESS||
-      mat->GetTexture(aiTextureType_DIFFUSE,0,&imageName,&mapping,&uvIndex)==AI_SUCCESS){
-    auto* image=scene->GetEmbeddedTexture(imageName.C_Str());
-    if(image&&image->mHeight==0&&image->mWidth>=8&&image->mWidth<=16*1024*1024&&image->pcData&&mapping==aiTextureMapping_UV&&uvIndex==0&&source.HasTextureCoords(0)){
+   // Only self-contained compressed PNG images with UV0.
+   auto readEmbedded=[&](aiTextureType type){
+    EmbeddedPNG result;aiString name;unsigned uv=0;aiTextureMapping mapping=aiTextureMapping_UV;
+    if(mat->GetTexture(type,0,&name,&mapping,&uv)!=AI_SUCCESS||mapping!=aiTextureMapping_UV||uv!=0||!source.HasTextureCoords(0))return result;
+    const auto* image=scene->GetEmbeddedTexture(name.C_Str());
+    if(image&&image->mHeight==0&&image->mWidth>=8&&image->mWidth<=16*1024*1024&&image->pcData){
      const auto* bytes=reinterpret_cast<const unsigned char*>(image->pcData);
      const unsigned char pngSignature[8]={137,80,78,71,13,10,26,10};
-     if(std::memcmp(bytes,pngSignature,8)==0){
-      p.embeddedColorName=imageName.C_Str();p.embeddedColorPNG.assign(bytes,bytes+image->mWidth);
-     }
+     if(std::memcmp(bytes,pngSignature,8)==0){result.name=name.C_Str();result.bytes.assign(bytes,bytes+image->mWidth);}
     }
+    return result;
+   };
+   auto colorImage=readEmbedded(aiTextureType_BASE_COLOR);
+   if(colorImage.bytes.empty())colorImage=readEmbedded(aiTextureType_DIFFUSE);
+   p.embeddedColorName=std::move(colorImage.name);p.embeddedColorPNG=std::move(colorImage.bytes);
+   // Assimp glTF importer exposes the combined map as METALNESS and DIFFUSE_ROUGHNESS.
+   // Require matching texture identities to avoid treating unrelated scalar maps as packed RGB.
+   aiString metalName,roughName;unsigned metalUV=0,roughUV=0;
+   if(mat->GetTexture(aiTextureType_METALNESS,0,&metalName,nullptr,&metalUV)==AI_SUCCESS&&
+      mat->GetTexture(aiTextureType_DIFFUSE_ROUGHNESS,0,&roughName,nullptr,&roughUV)==AI_SUCCESS&&
+      metalName==roughName&&metalUV==0&&roughUV==0){
+    p.packedMetalRough=readEmbedded(aiTextureType_METALNESS);
    }
+   p.normalPNG=readEmbedded(aiTextureType_NORMALS);
+   ai_real normalScale;
+   if(!p.normalPNG.bytes.empty()&&mat->Get(AI_MATKEY_GLTF_TEXTURE_SCALE(aiTextureType_NORMALS,0),normalScale)==AI_SUCCESS&&std::isfinite(normalScale))
+    p.normalStrength=std::clamp(float(normalScale),0.f,4.f);
    ai_real factor;
    if(mat->Get(AI_MATKEY_METALLIC_FACTOR,factor)==AI_SUCCESS&&std::isfinite(factor))p.metallic=std::clamp(float(factor),0.f,1.f);
    if(mat->Get(AI_MATKEY_ROUGHNESS_FACTOR,factor)==AI_SUCCESS&&std::isfinite(factor))p.roughness=std::clamp(float(factor),0.f,1.f);
