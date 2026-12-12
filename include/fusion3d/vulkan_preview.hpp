@@ -137,7 +137,7 @@ public:
  VulkanPreview(const VulkanPreview&)=delete;VulkanPreview& operator=(const VulkanPreview&)=delete;
  std::string deviceName()const{return properties.deviceName;}
  bool hardwareGPU()const{return properties.deviceType==VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU||properties.deviceType==VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;}
- std::vector<RGB> render(const RayWorld& world,const CinematicCamera& camera,int w,int h,int samples=1,int bounces=0){
+ std::vector<RGB> render(const RayWorld& world,const CinematicCamera& camera,int w,int h,int samples=1,int bounces=0,bool useBVH=true){
   auto data=packPreview(world,camera,w,h,samples,bounces,useBVH);Buffer input(device),output(device);
   VkDeviceSize inputBytes=data.size()*sizeof(GpuVec),outputBytes=size_t(w)*h*sizeof(uint32_t);
   initBuffer(input,inputBytes);initBuffer(output,outputBytes);std::memcpy(input.mapped,data.data(),size_t(inputBytes));
