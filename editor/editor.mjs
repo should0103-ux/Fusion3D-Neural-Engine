@@ -84,4 +84,17 @@ el("render").onclick=async()=>{
   message("Native MP4 ready: "+r.width+" × "+r.height+", "+r.frames+" frames.");
  }catch(e){message(e.message);}finally{btn.disabled=false;}
 };
+el("generate").onclick=async()=>{
+ const btn=el("generate"),prompt=el("prompt").value.trim();if(!prompt){message("Enter a scene description");return;}
+ if(!confirm("Replace current scene with generated scene? Save first if needed."))return;
+ btn.disabled=true;
+ try{
+  message("Requesting a scene plan from the local model...");
+  const session=await fetch("/api/session",{cache:"no-store"});if(!session.ok)throw Error("Local bridge unavailable");
+  const {token}=await session.json();
+  const res=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json","X-Fusion-Token":token},body:JSON.stringify({prompt})});
+  const data=await res.json();if(!res.ok)throw Error(data.error||"Generation failed");
+  const next=validate(data);stop();scene=next;selected=0;el("time").value=0;sync();message("Editable scene generated");
+ }catch(e){message(e.message);}finally{btn.disabled=false;}
+};
 sync();
