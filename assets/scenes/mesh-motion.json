@@ -1,0 +1,119 @@
+{
+  "render": {
+    "width": 240,
+    "height": 180,
+    "fps": 24,
+    "frames": 24,
+    "samples": 8,
+    "motionSpeed": 1
+  },
+  "camera": {
+    "position": [
+      0,
+      2.4,
+      -6.5
+    ],
+    "target": [
+      0,
+      0.8,
+      0
+    ],
+    "fov": {
+      "keys": [
+        {
+          "time": 0,
+          "value": 46
+        },
+        {
+          "time": 1,
+          "value": 36
+        }
+      ]
+    }
+  },
+  "light": {
+    "position": [
+      -3,
+      5,
+      -4
+    ],
+    "power": [
+      65,
+      62,
+      55
+    ]
+  },
+  "objects": [
+    {
+      "type": "mesh",
+      "asset": "pyramid.obj",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": {
+        "keys": [
+          {
+            "time": 0,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "time": 1,
+            "value": [
+              0,
+              6.2831853,
+              0
+            ]
+          }
+        ]
+      },
+      "material": {
+        "albedo": [
+          0.85,
+          0.48,
+          0.15
+        ],
+        "metallic": 0.7,
+        "roughness": 0.3
+      }
+    },
+    {
+      "type": "quad",
+      "vertices": [
+        [
+          -20,
+          0,
+          -20
+        ],
+        [
+          20,
+          0,
+          -20
+        ],
+        [
+          20,
+          0,
+          20
+        ],
+        [
+          -20,
+          0,
+          20
+        ]
+      ],
+      "material": {
+        "albedo": [
+          0.6,
+          0.65,
+          0.7
+        ],
+        "roughness": 0.8
+      }
+    }
+  ]
+}
