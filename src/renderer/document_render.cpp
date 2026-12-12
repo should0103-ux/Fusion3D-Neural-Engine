@@ -22,6 +22,7 @@ int main(int argc,char** argv){
   float speed=scalar(settings.value("motionSpeed",Json(1)));if(speed<0||speed>100)throw std::invalid_argument("Motion speed");
   float shutter=scalar(settings.value("shutter",Json(0)));int temporal=settings.value("temporalSteps",1);
   if(shutter<0||shutter>1||temporal<1||temporal>64||temporal>samples)throw std::invalid_argument("Invalid temporal render settings");
+  bool useOIDN=settings.value("neuralDenoise",false);
   int denoise=settings.value("denoiseRadius",0);
   if(denoise<0||denoise>4)throw std::invalid_argument("Invalid denoise radius");
   const auto root=std::filesystem::canonical(std::filesystem::path(argv[1])).parent_path();
@@ -69,7 +70,7 @@ int main(int argc,char** argv){
 #endif
   std::filesystem::path dir=argv[2];std::filesystem::create_directories(dir);
   for(int i=first;i<=last;i++){
-   auto pixels=renderTemporal(shutterTimes(doc,i,fps,speed,shutter,temporal),w,h,samples,[&](float t){return documentFrame(doc,t,resolve,textures,animated);},0,denoise);
+   auto pixels=renderTemporal(shutterTimes(doc,i,fps,speed,shutter,temporal),w,h,samples,[&](float t){return documentFrame(doc,t,resolve,textures,animated);},0,denoise,useOIDN);
    char name[32];std::snprintf(name,sizeof name,"frame%05d.ppm",i);saveRayImage((dir/name).string(),w,h,pixels);
   }
   std::cout<<"Rendered "<<(last-first+1)<<" frames\n";

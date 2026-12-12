@@ -1,0 +1,43 @@
+name: Upstream neural denoising
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'include/fusion3d/oidn_denoise.hpp'
+      - 'include/fusion3d/motion_blur.hpp'
+      - 'src/renderer/document_render.cpp'
+      - 'tests/oidn_test.cpp'
+      - '.github/workflows/oidn.yml'
+      - 'CMakeLists.txt'
+permissions:
+  contents: read
+jobs:
+  oidn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native dependencies and upstream OIDN release
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan-dev ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev libembree-dev
+          curl -fL --retry 2 https://api.github.com/repos/RenderKit/oidn/releases/tags/v2.5.1 -o oidn-release.json
+          url=$(python3 -c "import json; r=json.load(open('oidn-release.json')); print(next(a['browser_download_url'] for a in r['assets'] if a['name'].endswith('x86_64.linux.tar.gz')))")
+          curl -fL --retry 2 "$url" -o oidn.tar.gz
+          mkdir oidn-sdk
+          tar -xzf oidn.tar.gz -C oidn-sdk --strip-components=1
+      - name: Build and test neural filter
+        run: |
+          cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DFUSION3D_REQUIRE_EMBREE=ON -DFUSION3D_REQUIRE_OIDN=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/oidn-sdk"
+          cmake --build build --target NeuralDenoiseTest FusionDocumentRender -j 2
+          ctest --test-dir build -R '^NeuralDenoise$' --output-on-failure
+      - name: Render neural-denoised native scene
+        run: |
+          python3 -c "import json; p='assets/scenes/metal-motion.json'; d=json.load(open(p)); d['render'].update(frames=24,samples=4,neuralDenoise=True); json.dump(d,open('assets/scenes/oidn-study.json','w'))"
+          python3 scripts/fusion_render.py assets/scenes/oidn-study.json oidn-output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-neural-denoise
+          path: oidn-output/
+          if-no-files-found: error
+          retention-days: 7
