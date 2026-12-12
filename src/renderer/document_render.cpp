@@ -2,6 +2,10 @@
 #include <filesystem>
 #include <cstdio>
 #include <iostream>
+#include <map>
+#ifdef FUSION_DOCUMENT_ASSIMP
+#include "fusion3d/asset_import.hpp"
+#endif
 int main(int argc,char** argv){
  using namespace fusion3d;
  try{
@@ -9,9 +13,31 @@ int main(int argc,char** argv){
   std::ifstream file(argv[1]);if(!file)throw std::runtime_error("Scene file not found");Json doc;file>>doc;
   auto& settings=doc.at("render");int w=settings.at("width").get<int>(),h=settings.at("height").get<int>(),fps=settings.at("fps").get<int>(),count=settings.at("frames").get<int>(),samples=settings.at("samples").get<int>();
   if(fps<1||fps>120||count<1||count>10000)throw std::invalid_argument("Timeline settings");
+  float speed=scalar(settings.value("motionSpeed",Json(1)));if(speed<0||speed>100)throw std::invalid_argument("Motion speed");
+  const auto root=std::filesystem::canonical(std::filesystem::path(argv[1])).parent_path();
+  std::map<std::filesystem::path,std::vector<DocumentMeshPart>> cache;
+  MeshResolver resolve=[&](const std::string& name)->const std::vector<DocumentMeshPart>&{
+   std::filesystem::path requested(name);
+   if(requested.empty()||requested.is_absolute())throw std::invalid_argument("Asset path must be relative");
+   auto p=std::filesystem::canonical(root/requested),rel=p.lexically_relative(root);
+   if(rel.empty()||*rel.begin()==".."||!std::filesystem::is_regular_file(p))throw std::invalid_argument("Asset outside project directory");
+   if(auto i=cache.find(p);i!=cache.end())return i->second;
+   std::vector<DocumentMeshPart> parts;
+#ifdef FUSION_DOCUMENT_ASSIMP
+   for(auto& part:importAsset(p.string())){
+    auto c=part.material.color;
+    parts.push_back({std::move(part.mesh),{c.r/255.f,c.g/255.f,c.b/255.f}});
+   }
+#else
+   if(p.extension()!=".obj")throw std::invalid_argument("This build supports OBJ only");
+   std::ifstream asset(p);if(!asset)throw std::runtime_error("Asset read failed");
+   parts.push_back({loadObj(asset),{.8f,.8f,.8f}});
+#endif
+   return cache.emplace(p,std::move(parts)).first->second;
+  };
   std::filesystem::path dir=argv[2];std::filesystem::create_directories(dir);
   for(int i=0;i<count;i++){
-   auto frame=documentFrame(doc,float(i)/fps);auto pixels=rayImage(frame.world,frame.camera,w,h,samples);
+   auto frame=documentFrame(doc,float(i)/fps*speed,resolve);auto pixels=rayImage(frame.world,frame.camera,w,h,samples);
    char name[32];std::snprintf(name,sizeof name,"frame%05d.ppm",i);saveRayImage((dir/name).string(),w,h,pixels);
   }
   std::cout<<"Rendered "<<count<<" frames\n";
