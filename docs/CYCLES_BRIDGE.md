@@ -6,3 +6,5 @@ The supplied https://github.com/UnrealEngine/UnrealEngine LICENSE.txt is accessi
 Native XML bridge contract passed in run 48952966367; actual standalone Cycles execution remains unverified.
 
 A dedicated cycles.yml workflow now attempts a pinned source build of modern standalone Cycles, using Ubuntu system libraries and a reduced CPU-only configuration (optional GPU, USD, volume, subdivision and OSL features disabled for this benchmark only). The native engine is unaffected. It renders the original test scene through the actual executable, verifies decoded nonconstant images and camera motion, and encodes a video. Source build compatibility is unverified until CI completes; this does not claim production renderer parity.
+
+Third source build 48955098226 installed OpenColorIO development package but its CMake package still was not found. Switch to the upstream documented make_update.py --no-cycles path for the pinned source checkout's own precompiled dependency submodule. Source revision stays pinned; dependency bundle availability, disk requirements, compilation and actual render are not yet verified.
