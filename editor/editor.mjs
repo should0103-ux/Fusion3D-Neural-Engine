@@ -1,4 +1,4 @@
-import {addCameraShot,splitCameraShot,editTrackKey,SceneHistory,clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
+import {editMorphWeight,addCameraShot,splitCameraShot,editTrackKey,SceneHistory,clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
 const el=id=>document.getElementById(id),canvas=el("preview"),ctx=canvas.getContext("2d");
 let scene=defaultScene(),selected=0,vertexIndex=0,playing=false,start=0,handle=0;
 const history=new SceneHistory();
@@ -73,6 +73,13 @@ function sync(){
  vertexIndex=inline?Math.min(vertexIndex,ob.vertices.length-1):0;
  el("vertexIndex").max=inline?ob.vertices.length-1:0;el("vertexIndex").value=vertexIndex;el("vertexIndex").disabled=!inline;
  setVec("vertexOffset",inline?vertexOffset(ob,vertexIndex,t):[0,0,0]);el("vertexOffset").querySelectorAll("input").forEach(e=>e.disabled=!inline);
+ const morphs=ob?.type==="mesh"&&Array.isArray(ob.morphs)?ob.morphs:[];
+ const morphSelect=el("morphSelect"),previous=morphSelect.value;
+ morphSelect.replaceChildren(...morphs.map((m,i)=>new Option(m.name??("Morph "+(i+1)),String(i))));
+ if([...morphSelect.options].some(o=>o.value===previous))morphSelect.value=previous;
+ const morph=morphs[Number(morphSelect.value)];
+ morphSelect.disabled=!morphs.length;el("morphWeight").disabled=!morph;
+ el("morphWeight").value=morph?sample(morph.weight,t,0):0;
  el("modifierType").disabled=el("addModifier").disabled=ob?.type!=="mesh";
  el("removeModifier").disabled=!(ob?.modifiers?.length);el("modifierList").textContent=(ob?.modifiers??[]).map((m,i)=>(i+1)+". "+m.type).join(" → ")||"No modifiers";
  const pose=cameraPose(scene,t);setVec("camera",pose.position);
@@ -115,6 +122,8 @@ el("add").onclick=action(()=>{scene.objects.push({type:"sphere",name:"Sphere "+(
 el("addMesh").onclick=action(()=>{scene.objects.push({name:"Editable mesh",type:"mesh",vertices:[[-.7,-.7,0],[.7,-.7,0],[.7,.7,0],[-.7,.7,0],[0,0,-.5]],faces:[[0,1,4],[1,2,4],[2,3,4],[3,0,4]],material:{albedo:[.2,.5,.7],smooth:true}});selected=scene.objects.length-1;vertexIndex=0;});
 el("vertexIndex").onchange=action(()=>{vertexIndex=Math.round(number("vertexIndex",0,current().vertices.length-1));});
 el("vertexOffset").onchange=action(()=>editVertex(current(),vertexIndex,sceneTime(),readVec("vertexOffset"),el("key").checked));
+el("morphSelect").onchange=()=>sync();
+el("morphWeight").onchange=action(()=>editMorphWeight(current(),Number(el("morphSelect").value),sceneTime(),number("morphWeight",-10,10),el("key").checked));
 el("addModifier").onclick=action(()=>{const o=current();if(o?.type!=="mesh")return;o.modifiers??=[];if(o.modifiers.length>=8)throw Error("Maximum eight modifiers");const type=el("modifierType").value;o.modifiers.push(type==="smooth"?{type,iterations:2,strength:.5}:type==="subdivide"?{type,levels:1}:{type:"cleanup"});});
 el("removeModifier").onclick=action(()=>current()?.modifiers?.pop());
 el("remove").onclick=action(()=>{if(current())scene.objects.splice(selected,1);selected=Math.max(0,Math.min(selected,scene.objects.length-1));});
@@ -150,6 +159,7 @@ function chosenTrack(){
  }
  const ob=current();
  if(!ob)return {owner:null,key,offset:0,localTime:sceneTime()};
+ if(scope==="morph")return {owner:ob.type==="mesh"?ob.morphs?.[Number(el("morphSelect").value)]:null,key,offset:0,localTime:sceneTime()};
  if(scope==="object"&&(ob.type==="quad"||(["rotation","scale"].includes(key)&&!["mesh","hair"].includes(ob.type))))return {owner:null,key,offset:0,localTime:sceneTime()};
  return {owner:scope==="material"?ob.material:ob,key,offset:0,localTime:sceneTime()};
 }
