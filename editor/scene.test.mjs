@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
-import {sample,setTrack,defaultScene,validate,hexLinear,linearHex} from "./scene.mjs";
+import {sample,setTrack,defaultScene,validate,hexLinear,linearHex,activeCamera} from "./scene.mjs";
 const scene=validate(defaultScene());assert.equal(scene.objects.length,2);
 let track=setTrack([0,0,0],2,[2,4,6],true,[0,0,0]);assert.deepEqual(sample(track,1,[0,0,0]),[1,2,3]);
 track=setTrack(track,2,[4,4,4],true,[0,0,0]);assert.equal(track.keys.length,2);assert.deepEqual(sample(track,1,[0,0,0]),[2,2,2]);
 assert.equal(linearHex(hexLinear("#40a0ff")),"#40a0ff");
 assert.throws(()=>validate({}));
 console.log("Scene editor core tests passed");
+
+assert.equal(sample({keys:[{time:0,value:2,interpolation:"step"},{time:1,value:4}]},.5,0),2);
+assert.equal(sample({keys:[{time:0,value:0,interpolation:"smooth"},{time:2,value:2}]},.5,0),.3125);
+scene.shots=[{start:1,end:2,camera:{position:[3,0,-5]}}];
+assert.equal(activeCamera(scene,1.5).time,.5);
+assert.equal(activeCamera(scene,2).camera,scene.camera);
