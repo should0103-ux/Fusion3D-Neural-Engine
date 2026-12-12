@@ -10,6 +10,10 @@ on:
       - 'scripts/blender_native_rig.py'
       - 'assets/scenes/native-rig-transfer.json'
       - 'assets/scenes/native-rig-rotated-bind.json'
+      - 'assets/scenes/native-rig-auto-bind.json'
+      - 'scripts/humanoid_auto_transfer_fixture.py'
+      - 'scripts/humanoid_bind.py'
+      - 'scripts/humanoid_fixture.py'
       - 'scripts/blender_studio_delivery.py'
       - 'scripts/production_audio.py'
       - 'scripts/production_captions.py'
@@ -70,6 +74,14 @@ jobs:
         run: |
           build/FusionDocumentRender --cycles-xml assets/scenes/native-rig-rotated-bind.json native-rotated-xml 0 8
           blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_native_rig.py -- assets/scenes/native-rig-rotated-bind.json native-rotated-xml native-rotated-transfer
+      - name: Verify automatic weight transfer on small and 19-joint rigs
+        run: |
+          build/FusionDocumentRender --cycles-xml assets/scenes/native-rig-auto-bind.json native-auto-xml 0 8
+          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_native_rig.py -- assets/scenes/native-rig-auto-bind.json native-auto-xml native-auto-transfer
+          python scripts/humanoid_auto_transfer_fixture.py humanoid-auto.json
+          build/FusionDocumentRender --cycles-xml humanoid-auto.json humanoid-auto-xml 0 8
+          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_native_rig.py -- humanoid-auto.json humanoid-auto-xml humanoid-auto-transfer
+          blender-4.5.3-linux-x64/blender -b humanoid-auto-transfer/native-rig.blend --python-exit-code 1 --python-expr "import bpy; a=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE'); assert len(a.data.bones)==19; m=next(o for o in bpy.context.scene.objects if o.type=='MESH'); assert len(m.vertex_groups)==19; assert all(abs(sum(g.weight for g in v.groups)-1)<1e-5 for v in m.data.vertices)"
       - name: Install video encoder
         run: sudo apt-get install -y ffmpeg espeak-ng
       - name: Download separately licensed clothed character
@@ -98,6 +110,8 @@ jobs:
             blender-lit/
             native-rig-transfer/
             native-rotated-transfer/
+            native-auto-transfer/
+            humanoid-auto-transfer/
             character-studio/
             character-extended/report.json
             character-extended/character.blend
