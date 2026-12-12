@@ -45,11 +45,15 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
             scene["render"].update(cfg,frames=frames)
             # Original planner uses a one-second motion track; retime to visible shot duration.
             duration=max(1,frames-1)/fps
-            for obj in scene["objects"]:
-                for field in ("position","rotation"):
-                    track=obj.get(field)
-                    if isinstance(track,dict):
-                        for key in track["keys"]:key["time"]*=duration
+            def retime(value):
+                if isinstance(value,dict):
+                    if "keys" in value:
+                        for key in value["keys"]:key["time"]*=duration
+                    else:
+                        for child in value.values():retime(child)
+                elif isinstance(value,list):
+                    for child in value:retime(child)
+            retime(scene)
             folder=project/f"shot-{i:03d}";folder.mkdir()
             if audio_enabled:
                 clip=folder/"narration.wav"

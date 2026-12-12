@@ -16,6 +16,11 @@ def main():
     assert [r["first_frame"] for r in report["shots"]]==[0,8]
     for r in report["shots"]:
         scene=output/r["scene"];assert hash_file(scene)==r["scene_sha256"]
+    scene=json.loads((output/"shot-000/scene.json").read_text())
+    assert abs(scene["camera"]["position"]["keys"][-1]["time"]-7/24)<1e-8
+    assert abs(scene["camera"]["fov"]["keys"][-1]["time"]-7/24)<1e-8
+    assert abs(scene["light"]["power"]["keys"][-1]["time"]-7/24)<1e-8
+    assert scene["camera"]["autoFocus"] and len(scene["lights"])==1
     assert report["actual_model_inference_verified"] is False
     assert report["render_workers"]==2 and report["render_tasks_overlapped"]
     assert all(r["render_finished_seconds"]>=r["render_started_seconds"] for r in report["shots"])

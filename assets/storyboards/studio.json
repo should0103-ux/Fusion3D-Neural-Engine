@@ -13,7 +13,15 @@
           0,
           0
         ],
-        "fov": 40
+        "fov": 40,
+        "endPosition": [
+          0.8,
+          1.1,
+          -4.6
+        ],
+        "endFov": 35,
+        "apertureRadius": 0.04,
+        "autoFocus": true
       },
       "objects": [
         {
@@ -41,7 +49,43 @@
           ],
           "roughness": 0.3
         }
-      ]
+      ],
+      "lights": [
+        {
+          "position": [
+            -3,
+            5,
+            -4
+          ],
+          "power": [
+            65,
+            58,
+            50
+          ],
+          "radius": 0.8,
+          "endPower": [
+            90,
+            65,
+            45
+          ]
+        },
+        {
+          "position": [
+            3,
+            1,
+            -2
+          ],
+          "power": [
+            15,
+            24,
+            45
+          ],
+          "radius": 0.5
+        }
+      ],
+      "environment": {
+        "strength": 0.4
+      }
     }
   },
   {

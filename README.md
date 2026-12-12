@@ -28,3 +28,6 @@ Add a `narration` string to a storyboard shot. Install espeak-ng; choose `--narr
 
 ### Parallel CPU shot rendering
 Pass `--workers 2` (up to 4) to production.py. Planning/narration remain ordered; each CPU shot renderer writes its own folder in parallel, and final assembly uses the original shot order. Reports record worker count, task overlap and elapsed time. The default remains one worker to avoid oversubscribing small machines. Vulkan and Cycles are restricted to one worker until a resource scheduler is implemented. Overlap is not a speedup benchmark; native renders themselves already use multiple CPU threads.
+
+### Cinematic storyboard controls
+Plans may now author moving camera position/target, zoom/FOV, roll, focus and aperture tracks, autofocus, up to four animated point lights, and environment colors/strength. Production retimes every generated track to the shot's visible duration. Invalid vertical/coincident camera paths and out-of-range parameters are rejected. See assets/storyboards/studio.json. The planner still uses primitive geometry and optional local model responses, not a full generative character system.
