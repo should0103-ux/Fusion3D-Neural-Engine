@@ -12,10 +12,10 @@ inline V3 times(V3 a,float b){return {a.x*b,a.y*b,a.z*b};}
 inline V3 mul(V3 a,V3 b){return {a.x*b.x,a.y*b.y,a.z*b.z};}
 inline V3 reflect(V3 d,V3 n){return sub(d,times(n,2*dot(d,n)));}
 struct Ray{V3 origin,direction;};
-struct Surface{V3 albedo{.8f,.8f,.8f};float metallic=0,roughness=.5f;std::shared_ptr<const Texture> colorMap,roughnessMap,metallicMap,normalMap;float normalStrength=1;V3 emission{};};
+struct Surface{V3 albedo{.8f,.8f,.8f};float metallic=0,roughness=.5f;std::shared_ptr<const Texture> colorMap,roughnessMap,metallicMap,normalMap;float normalStrength=1;V3 emission{};float transmission=0,ior=1.5f;bool smooth=false;};
 struct Sphere{V3 center;float radius;Surface material;};
-struct Triangle{V3 a,b,c;Surface material;std::array<std::array<float,2>,3> uv{};};
-struct RayHit{float t=1e30f;V3 normal{};Surface material{};V3 geometricNormal{};};
+struct Triangle{V3 a,b,c;Surface material;std::array<std::array<float,2>,3> uv{};std::array<V3,3> normals{};bool smooth=false;};
+struct RayHit{float t=1e30f;V3 normal{};Surface material{};V3 geometricNormal{};bool frontFace=true;};
 struct PointLight{V3 position{-3,5,-4};V3 power{65,62,55};float radius=0;};
 inline float srgbLinear(unsigned char b){float v=b/255.f;return v<=.04045f?v/12.92f:std::pow((v+.055f)/1.055f,2.4f);}
 inline Surface sampleSurface(Surface s,float u,float v){
@@ -79,13 +79,15 @@ class RayWorld{
    auto n=unit(raw);float w=1-u-b;
    float tu=w*q.uv[0][0]+u*q.uv[1][0]+b*q.uv[2][0],tv=w*q.uv[0][1]+u*q.uv[1][1]+b*q.uv[2][1];
    auto surface=sampleSurface(q.material,tu,tv);auto shading=n;
+   if(q.smooth){auto a=plus(plus(times(q.normals[0],w),times(q.normals[1],u)),times(q.normals[2],b));if(dot(a,a)>1e-10f){shading=unit(a);if(dot(shading,n)<0)shading=times(shading,-1);}}
    if(surface.normalMap){
     float du1=q.uv[1][0]-q.uv[0][0],dv1=q.uv[1][1]-q.uv[0][1],du2=q.uv[2][0]-q.uv[0][0],dv2=q.uv[2][1]-q.uv[0][1],uvDet=du1*dv2-du2*dv1;
-    if(std::abs(uvDet)>1e-8f)shading=mappedNormal(surface,tu,tv,n,times(sub(times(e1,dv2),times(e2,dv1)),1/uvDet),times(sub(times(e2,du1),times(e1,du2)),1/uvDet));
+    if(std::abs(uvDet)>1e-8f)shading=mappedNormal(surface,tu,tv,shading,times(sub(times(e1,dv2),times(e2,dv1)),1/uvDet),times(sub(times(e2,du1),times(e1,du2)),1/uvDet));
    }
-   if(dot(n,r.direction)>0){n=times(n,-1);shading=times(shading,-1);}
+   bool front=dot(n,r.direction)<0;
+   if(!front){n=times(n,-1);shading=times(shading,-1);}
    if(dot(shading,r.direction)>=0)shading=n;
-   h={t,shading,std::move(surface),n};return true;
+   h={t,shading,std::move(surface),n,front};return true;
  }
  bool traverse(int i,Ray r,RayHit& h)const{
   const auto& n=nodes[i];if(!n.bounds.intersects(r,h.t))return false;
@@ -106,8 +108,17 @@ public:
   bool textured=material.colorMap||material.roughnessMap||material.metallicMap||material.normalMap;
   if(textured&&mesh.uv.size()!=mesh.vertices.size())throw std::invalid_argument("Texture requires UVs");
   if(textured)for(auto uv:mesh.uv)if(!std::isfinite(uv[0])||!std::isfinite(uv[1])||std::abs(uv[0])>1e6f||std::abs(uv[1])>1e6f)throw std::invalid_argument("Invalid texture UV");
+  std::vector<V3> world,normals;
+  world.reserve(mesh.vertices.size());
+  for(auto v:mesh.vertices)world.push_back(transformed(v,transform));
+  if(material.smooth){
+   normals.resize(world.size());
+   for(auto f:mesh.faces){auto n=cross(sub(world.at(f[1]),world.at(f[0])),sub(world.at(f[2]),world.at(f[0])));for(auto i:f)normals[i]=plus(normals[i],n);}
+   for(auto& n:normals)if(dot(n,n)>1e-12f)n=unit(n);
+  }
   for(auto f:mesh.faces){
-   Triangle q{transformed(mesh.vertices.at(f[0]),transform),transformed(mesh.vertices.at(f[1]),transform),transformed(mesh.vertices.at(f[2]),transform),material};
+   Triangle q{world.at(f[0]),world.at(f[1]),world.at(f[2]),material};
+   q.smooth=material.smooth;if(q.smooth)for(int i=0;i<3;i++)q.normals[i]=normals.at(f[i]);
    if(mesh.uv.size()==mesh.vertices.size())for(int i=0;i<3;i++)q.uv[i]=mesh.uv.at(f[i]);
    triangles.push_back(std::move(q));
   }
@@ -124,9 +135,10 @@ public:
    float u=.5f+std::atan2(n.z,n.x)/6.2831853f,v=.5f+std::asin(std::clamp(n.y,-1.f,1.f))/3.14159265f;
    auto material=sampleSurface(s.material,u,v);auto tangent=V3{-n.z,0,n.x};
    auto shading=mappedNormal(material,u,v,n,tangent,cross(tangent,n));
-   if(dot(n,r.direction)>0){n=times(n,-1);shading=times(shading,-1);}
+   bool front=dot(n,r.direction)<0;
+   if(!front){n=times(n,-1);shading=times(shading,-1);}
    if(dot(shading,r.direction)>=0)shading=n;
-   h={t,shading,std::move(material),n};found=true;
+   h={t,shading,std::move(material),n,front};found=true;
   }
   if(!nodes.empty()&&builtCount==triangles.size())found=traverse(0,r,h)||found;
   else for(const auto& q:triangles)found=triangleHit(q,r,h)||found;
@@ -140,11 +152,31 @@ inline V3 hemisphere(V3 n,std::mt19937& rng){
  return plus(plus(times(x,r*std::cos(phi)),times(y,r*std::sin(phi))),times(n,std::sqrt(1-u)));
 }
 inline V3 sky(V3 d){float t=std::clamp(d.y*.5f+.5f,0.f,1.f);return plus(times({.28f,.30f,.34f},1-t),times({.55f,.72f,1.f},t));}
+inline bool refractDielectric(V3 direction,V3 normal,float eta,V3& result){
+ float c=std::clamp(-dot(direction,normal),0.f,1.f),k=1-eta*eta*(1-c*c);
+ if(k<0)return false;
+ result=unit(plus(times(direction,eta),times(normal,eta*c-std::sqrt(k))));return true;
+}
+inline float dielectricFresnel(float cosine,float eta){
+ cosine=std::clamp(cosine,0.f,1.f);float sin2=eta*eta*(1-cosine*cosine);
+ if(sin2>=1)return 1;
+ float ct=std::sqrt(1-sin2),rs=(eta*cosine-ct)/(eta*cosine+ct),rp=(cosine-eta*ct)/(cosine+eta*ct);
+ return .5f*(rs*rs+rp*rp);
+}
 inline V3 trace(const RayWorld& world,Ray r,int depth,std::mt19937& rng){
  if(depth<=0)return {};
  RayHit h;if(!world.hit(r,h))return sky(r.direction);
  auto p=plus(r.origin,times(r.direction,h.t)),o=plus(p,times(h.geometricNormal,.002f));
  auto m=h.material;float metal=std::clamp(m.metallic,0.f,1.f),rough=std::clamp(m.roughness,0.f,1.f);
+ if(m.transmission>0&&metal<1&&random01(rng)<m.transmission*(1-metal)){
+  float eta=h.frontFace?1/m.ior:m.ior;
+  float fresnel=dielectricFresnel(-dot(r.direction,h.geometricNormal),eta);
+  V3 direction;bool reflected=random01(rng)<fresnel||!refractDielectric(r.direction,h.geometricNormal,eta,direction);
+  if(reflected)direction=reflect(r.direction,h.geometricNormal);
+  auto origin=plus(p,times(h.geometricNormal,reflected?.002f:-.002f));
+  auto bounced=trace(world,{origin,direction},depth-1,rng);
+  return plus(m.emission,reflected||!h.frontFace?bounced:mul(m.albedo,bounced));
+ }
  auto view=times(r.direction,-1);V3 direct{};
  auto illuminate=[&](const PointLight& lamp){
   auto target=lamp.position;
