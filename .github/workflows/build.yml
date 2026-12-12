@@ -42,6 +42,7 @@ jobs:
           node editor/scene.test.mjs
           python3 editor/server_test.py build/FusionDocumentRender
           python3 editor/ai_scene_test.py
+          python3 scripts/dialogue_test.py
           ffmpeg -hide_banner -loglevel error -i build/studio-frames/frame00000.ppm -frames:v 1 fusion-studio.png
       - name: Export imported skeletal clip
         run: |
@@ -77,6 +78,12 @@ jobs:
         run: |
           ffmpeg -hide_banner -loglevel error -framerate 24 -i build/attached-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-attached-motion.mp4
           ffmpeg -v error -i fusion-attached-motion.mp4 -f null -
+      - name: Verify dialogue audio mux
+        run: |
+          ffmpeg -hide_banner -loglevel error -f lavfi -i sine=frequency=440:duration=1 -c:a pcm_s16le test-dialogue.wav
+          python3 scripts/mux-dialogue.py fusion-attached-motion.mp4 test-dialogue.wav fusion-dialogue-mux.mp4
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 fusion-dialogue-mux.mp4 | grep -x aac
+          ffmpeg -v error -i fusion-dialogue-mux.mp4 -f null -
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
