@@ -1,0 +1,39 @@
+name: Actual speech to editable animation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/speech_animation.py'
+      - 'scripts/dialogue.py'
+      - '.github/workflows/speech.yml'
+permissions:
+  contents: read
+jobs:
+  speech:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng unzip ffmpeg libvulkan-dev libpng-dev libglm-dev libbullet-dev libassimp-dev nlohmann-json3-dev ninja-build
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFUSION3D_REQUIRE_ASSIMP=ON
+          cmake --build build --target FusionDocumentRender -j 2
+      - name: Fetch pinned upstream Rhubarb executable
+        run: |
+          curl -fL --retry 2 https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.13.0/Rhubarb-Lip-Sync-1.13.0-Linux.zip -o rhubarb.zip
+          unzip -q rhubarb.zip -d rhubarb-sdk
+          find rhubarb-sdk -type f -name rhubarb -print
+      - name: Generate original synthetic speech and run recognition
+        run: |
+          espeak-ng -v en-us -s 145 -w spoken.wav 'Hello world. We make animated movies.'
+          rhubarb=$(find rhubarb-sdk -type f -name rhubarb -print -quit)
+          test -n "$rhubarb"
+          chmod +x "$rhubarb"
+          python3 scripts/speech_animation.py spoken.wav speech-output --rhubarb "$rhubarb" --build build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recognized-speech-native-animation
+          path: speech-output/
+          if-no-files-found: error
+          retention-days: 7

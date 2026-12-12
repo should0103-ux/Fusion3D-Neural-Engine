@@ -25,3 +25,5 @@ The exact user-supplied BlenderVR/blender fork contains intern/mikktspace/mikkts
 Optional OpenUSD usd-core==25.11 SDK used for limited USD scene export; see docs/USD_INTERCHANGE.md. No Unreal engine dependency or source redistribution. Actual SDK CI pending.
 
 Optional MediaPipe Face Landmarker 0.10.21 local SDK and model adapter; see docs/FACE_CAPTURE.md. SDK and model distribution obligations must be checked separately. Actual inference CI pending. OpenUSD round-trip passed (48954601522).
+
+Optional Rhubarb Lip Sync v1.13.0 release from https://github.com/DanielSWolf/rhubarb-lip-sync for phonetic mouth cues; use original upstream executable and retain included license notices if distributing. eSpeak NG is a CI fixture-only speech source. Actual speech integration CI pending. Facial model smoke passed 48954839815.

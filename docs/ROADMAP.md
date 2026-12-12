@@ -53,3 +53,5 @@ Pose-to-mesh similarity alignment with supplied noncoplanar correspondences, res
 Real TripoSR textured object generation verified (run 48951616201). Optional masked video diffusion adapter implemented using Wan VACE; actual inference, quality and 3D-consistent integration remain open. No original acceptance gates removed.
 
 Facial expression capture via MediaPipe and editable explicit morph mapping implemented; existing authored facial morphs required. Real model smoke test pending; complete facial rig creation, accurate performance capture and high-quality character generation remain open.
+
+Actual face blendshape inference and native mapped-morph render passed (48954839815). Actual speech-to-editable-viseme CI configured with Rhubarb and original synthesized voice; results pending. Production facial animation quality and full realistic character rig remain open.
