@@ -131,6 +131,33 @@ def main():
             check_factor(m,"metallic",0);check_factor(m,"roughness",.8)
             check_rgb(m,"base_color",[.7,.1,.2]);check_rgb(m,"emission_color",[0,0,0])
         print("Imported GLB static/animated PBR factors and explicit overrides verified")
+        # Embed an RGB PNG and UV0 in the same animated GLB.
+        uv=struct.pack("<6f",0,0,1,0,.5,1)
+        gltf["bufferViews"] += [{"buffer":0,"byteOffset":len(blob),"byteLength":len(uv),"target":34962},
+                                {"buffer":0,"byteOffset":len(blob)+len(uv),"byteLength":len(png)}]
+        gltf["accessors"].append({"bufferView":3,"componentType":5126,"count":3,"type":"VEC2"})
+        gltf["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"]=3
+        gltf["images"]=[{"bufferView":4,"mimeType":"image/png"}]
+        gltf["textures"]=[{"source":0}]
+        gltf["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]={"index":0}
+        textured_blob=blob+uv+png
+        gltf["buffers"][0]["byteLength"]=len(textured_blob)
+        (root/"embedded.glb").write_bytes(make_glb(gltf,textured_blob))
+        doc=json.loads(json.dumps(material_scene))
+        doc["objects"][0]["asset"]="embedded.glb"
+        for mode in ("animated","static"):
+            if mode=="static":doc["objects"][0].pop("clip");doc["objects"][0].pop("loop")
+            label=mode+"-embedded"
+            m=exported_material(doc,label)
+            check_rgb(m,"base_color",[.2,.7,.9])
+            xml=ET.parse(root/label/"frame00000.xml").getroot()
+            tex=xml.find("shader/image_texture")
+            assert tex is not None and tex.get("colorspace")=="__builtin_srgb"
+            sidecar=root/label/tex.get("filename")
+            pixels=subprocess.check_output(["ffmpeg","-v","error","-i",str(sidecar),"-f","rawvideo","-pix_fmt","rgb24","-"])
+            assert pixels==b"\xff\x20\x20\x20\x20\xff"*2
+            assert len(xml.find("state/mesh").get("UV").split())==6
+        print("Embedded PNG base color and UVs verified in static and animated export")
         gltf["buffers"][0]["uri"]="external.bin"
         for bad_glb in (make_glb(gltf,blob),glb[:-1]):
             try:validate_glb(bad_glb)

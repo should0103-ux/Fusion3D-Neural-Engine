@@ -40,3 +40,6 @@ The native production snapshot also accepts binary glTF 2.0 (.glb) with one embe
 
 ### Imported material factors
 Static and animated Assimp parts now retain floating-point base color, metallic/roughness factors and emissive RGB when present, through the native scene material evaluator to CPU, Vulkan and Cycles. Explicit native material fields override imported values independently. Existing explicit color maps retain their prior white default tint when no authored albedo is provided. Embedded GLB images, texture samplers, alpha, normal/occlusion map semantics and glTF extensions are not yet transferred. Static and animated evaluated XML factor/override regression is configured; visual fidelity not measured.
+
+### Embedded PNG base-color images
+Static and animated Assimp imports now extract bounded embedded PNG base-color images on UV0, decode them with libpng, and cache them per asset/embedded name through native and compute renderers. The imported base-color factor tints the image; an explicit scene colorMap overrides it. Cycles receives the same decoded PNG sidecar. JPEG, external image lookup, non-UV0 mappings, sampler semantics, alpha, normal/packed metallic-roughness and other embedded maps remain unsupported. The new regression compares decoded sidecar RGB bytes for static and animated GLB. Actual visual parity is not claimed.

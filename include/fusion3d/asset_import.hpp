@@ -6,8 +6,9 @@
 #include <assimp/material.h>
 #include <string>
 #include <optional>
+#include <cstring>
 namespace fusion3d {
-struct ImportedPart {std::string name;Mesh mesh;Material material;std::optional<V3> baseColor,emission;std::optional<float> metallic,roughness;};
+struct ImportedPart {std::string name;Mesh mesh;Material material;std::optional<V3> baseColor,emission;std::optional<float> metallic,roughness;std::string embeddedColorName;std::vector<unsigned char> embeddedColorPNG;};
 using ImportedAsset=std::vector<ImportedPart>;
 inline ImportedAsset convertAsset(const aiScene* scene){
  if(!scene||!scene->HasMeshes())throw std::runtime_error("Asset has no meshes");
@@ -26,6 +27,19 @@ inline ImportedAsset convertAsset(const aiScene* scene){
     p.material.color={channel(color.r),channel(color.g),channel(color.b)};
     auto linear=[](float x){return std::clamp(std::isfinite(x)?x:0.f,0.f,1.f);};
     p.baseColor=V3{linear(color.r),linear(color.g),linear(color.b)};
+   }
+   // Embedded PNG, UV0 only. External and other image formats remain unsupported.
+   aiString imageName;unsigned uvIndex=0;aiTextureMapping mapping=aiTextureMapping_UV;
+   if(mat->GetTexture(aiTextureType_BASE_COLOR,0,&imageName,&mapping,&uvIndex)==AI_SUCCESS||
+      mat->GetTexture(aiTextureType_DIFFUSE,0,&imageName,&mapping,&uvIndex)==AI_SUCCESS){
+    auto* image=scene->GetEmbeddedTexture(imageName.C_Str());
+    if(image&&image->mHeight==0&&image->mWidth>=8&&image->mWidth<=16*1024*1024&&image->pcData&&mapping==aiTextureMapping_UV&&uvIndex==0&&source.HasTextureCoords(0)){
+     const auto* bytes=reinterpret_cast<const unsigned char*>(image->pcData);
+     const unsigned char pngSignature[8]={137,80,78,71,13,10,26,10};
+     if(std::memcmp(bytes,pngSignature,8)==0){
+      p.embeddedColorName=imageName.C_Str();p.embeddedColorPNG.assign(bytes,bytes+image->mWidth);
+     }
+    }
    }
    ai_real factor;
    if(mat->Get(AI_MATKEY_METALLIC_FACTOR,factor)==AI_SUCCESS&&std::isfinite(factor))p.metallic=std::clamp(float(factor),0.f,1.f);

@@ -52,14 +52,26 @@ int main(int argc,char** argv){
    auto p=assetPath(name);if(auto i=textureCache.find(p);i!=textureCache.end())return i->second;
    return textureCache.emplace(p,std::make_shared<const Texture>(Texture::loadPNG(p.string()))).first->second;
   };
+#ifdef FUSION_DOCUMENT_ASSIMP
+  std::map<std::pair<std::filesystem::path,std::string>,std::shared_ptr<const Texture>> embeddedCache;
+  auto documentPart=[&](ImportedPart& part,const std::filesystem::path& path){
+   auto c=part.material.color;std::shared_ptr<const Texture> image;
+   if(!part.embeddedColorPNG.empty()){
+    auto key=std::make_pair(path,part.embeddedColorName);
+    auto it=embeddedCache.find(key);
+    if(it==embeddedCache.end())it=embeddedCache.emplace(key,std::make_shared<const Texture>(Texture::loadPNGMemory(part.embeddedColorPNG))).first;
+    image=it->second;
+   }
+   return DocumentMeshPart{std::move(part.mesh),part.baseColor.value_or(V3{c.r/255.f,c.g/255.f,c.b/255.f}),part.metallic,part.roughness,part.emission,image};
+  };
+#endif
   MeshResolver resolve=[&](const std::string& name)->const std::vector<DocumentMeshPart>&{
    auto p=assetPath(name);
    if(auto i=cache.find(p);i!=cache.end())return i->second;
    std::vector<DocumentMeshPart> parts;
 #ifdef FUSION_DOCUMENT_ASSIMP
    for(auto& part:importAsset(p.string())){
-    auto c=part.material.color;
-    parts.push_back({std::move(part.mesh),part.baseColor.value_or(V3{c.r/255.f,c.g/255.f,c.b/255.f}),part.metallic,part.roughness,part.emission});
+    parts.push_back(documentPart(part,p));
    }
 #else
    if(p.extension()!=".obj")throw std::invalid_argument("This build supports OBJ only");
@@ -76,7 +88,7 @@ int main(int argc,char** argv){
    if(!asset)asset=std::make_unique<AnimatedAsset>(path.string());
    std::vector<DocumentMeshPart> parts;
    for(auto& part:asset->sample(clip,seconds,loop)){
-    auto c=part.material.color;parts.push_back({std::move(part.mesh),part.baseColor.value_or(V3{c.r/255.f,c.g/255.f,c.b/255.f}),part.metallic,part.roughness,part.emission});
+    parts.push_back(documentPart(part,path));
    }
    return parts;
   };
