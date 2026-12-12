@@ -21,6 +21,7 @@ def read_frame(path):
     groups={}
     if root.findall("shader/image_texture"):raise ValueError("USD texture transfer not supported yet")
     shaders={s.get("name"):s.find("principled_bsdf").attrib for s in root.findall("shader")}
+    if any(float(s.get("subsurface_weight",0))>0 for s in shaders.values()):raise ValueError("USD preview subsurface transfer not supported yet")
     for item in root.findall("state"):
         name=item.get("shader");mesh=item.find("mesh")
         if name in groups or name not in shaders or mesh is None:raise ValueError("Unsupported group")

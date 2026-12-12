@@ -51,6 +51,21 @@ def main(renderer,out,cycles=None):
     assert min(uv)==0 and max(uv)==1
     for i in range(0,len(uv),6):
         assert max(uv[i:i+6:2])-min(uv[i:i+6:2])<.04
+    # Closed, original wax-like sphere fixture for actual random-walk scattering.
+    scattering={"render":{"width":192,"height":128,"fps":24,"frames":1,"samples":64},
+                "camera":{"position":[0,0,-4],"target":[0,0,0],"fov":40},
+                "light":{"position":[.65,.4,1.8],"power":[80,65,50],"radius":.15},
+                "environment":{"strength":.02,"horizon":[.2,.2,.2],"zenith":[.2,.2,.2]},
+                "objects":[{"type":"sphere","name":"Wax","position":[0,0,0],"radius":.9,
+                            "material":{"albedo":[.75,.32,.12],"roughness":.75,"subsurface":.9,"scatterDistance":.35,"scatterColor":[1,.45,.2]}}]}
+    scatter_path=out/"scatter-scene.json";scatter_path.write_text(json.dumps(scattering))
+    scatter_dir=out/"scatter-xml"
+    subprocess.run([str(renderer),"--cycles-xml",str(scatter_path),str(scatter_dir)],check=True,timeout=120)
+    ss=ET.parse(scatter_dir/"frame00000.xml").getroot().find("shader/principled_bsdf")
+    assert ss.get("subsurface_method")=="random_walk"
+    assert abs(float(ss.get("subsurface_weight"))-.9)<1e-6
+    assert abs(float(ss.get("subsurface_scale"))-.35)<1e-6
+    assert all(abs(a-b)<1e-6 for a,b in zip(map(float,ss.get("subsurface_radius").split()),[1,.45,.2]))
     if cycles:
         from cycles_render import run
         delivery=out/"render"
@@ -70,6 +85,14 @@ def main(renderer,out,cycles=None):
             assert max(delta)>2,delta
         run(sphere_path,out/"sphere-render",renderer,cycles)
         print("Normal-strength visual difference and textured sphere render verified")
+        scattering["objects"][0]["material"]["subsurface"]=0
+        diffuse_path=out/"diffuse-scene.json";diffuse_path.write_text(json.dumps(scattering))
+        run(scatter_path,out/"scatter-render",renderer,cycles)
+        run(diffuse_path,out/"diffuse-render",renderer,cycles)
+        with Image.open(out/"scatter-render/frame00000.png") as a,Image.open(out/"diffuse-render/frame00000.png") as b:
+            delta=ImageStat.Stat(ImageChops.difference(a.convert("RGB").crop((65,37,127,91)),b.convert("RGB").crop((65,37,127,91)))).mean
+            assert max(delta)>.5,delta
+        print("Random-walk scattering image difference measured",delta)
     else:print("UV and three material texture sidecar contracts verified")
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("renderer");p.add_argument("output");p.add_argument("--cycles")

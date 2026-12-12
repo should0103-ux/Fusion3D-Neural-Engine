@@ -14,7 +14,6 @@ inline void writeCyclesXML(std::ostream& os,const DocumentFrame& frame,int w,int
  if(world.environmentMap)throw std::invalid_argument("Cycles bridge: environment texture not supported yet");
  if(world.triangles.size()>200000||world.spheres.size()>128)throw std::invalid_argument("Cycles bridge geometry budget");
  auto validate=[&](const Surface& m){
-  if(m.subsurface>0)throw std::invalid_argument("Cycles bridge: subsurface not supported yet");
   if((m.colorMap||m.roughnessMap||m.metallicMap||m.normalMap)&&!textureWriter)throw std::invalid_argument("Cycles texture writer required");
  };
  for(auto& t:world.triangles)validate(t.material);
@@ -33,7 +32,7 @@ inline void writeCyclesXML(std::ostream& os,const DocumentFrame& frame,int w,int
  struct Group{Surface material;std::vector<V3> vertices,normals;std::vector<std::array<float,2>> uv;std::array<std::string,4> maps;bool smooth=false;};
  std::map<std::string,Group> groups;
  auto add=[&](const Surface& m,V3 a,V3 b,V3 c,bool smooth=false,std::array<V3,3> normals={},std::array<std::array<float,2>,3> uv={}){
-  std::ostringstream k;k.imbue(std::locale::classic());k<<std::setprecision(9)<<vec(m.albedo)<<' '<<m.metallic<<' '<<m.roughness<<' '<<m.transmission<<' '<<m.ior<<' '<<vec(m.emission)<<' '<<smooth<<' '<<m.objectId<<' '<<m.normalStrength;
+  std::ostringstream k;k.imbue(std::locale::classic());k<<std::setprecision(9)<<vec(m.albedo)<<' '<<m.metallic<<' '<<m.roughness<<' '<<m.transmission<<' '<<m.ior<<' '<<vec(m.emission)<<' '<<smooth<<' '<<m.objectId<<' '<<m.normalStrength<<' '<<m.subsurface<<' '<<m.scatterDistance<<' '<<vec(m.scatterColor);
   std::array<std::string,4> maps;
   std::array<std::shared_ptr<const Texture>,4> textures{m.colorMap,m.roughnessMap,m.metallicMap,m.normalMap};
   for(int i=0;i<4;i++){if(textures[i])maps[i]=textureWriter(textures[i]);k<<' '<<maps[i];}
@@ -57,7 +56,14 @@ inline void writeCyclesXML(std::ostream& os,const DocumentFrame& frame,int w,int
  size_t id=0;
  for(auto& [key,g]:groups){
   const auto& m=g.material;auto name="fusion"+std::to_string(id++);
-  os<<"<shader name=\""<<name<<"\"><principled_bsdf name=\"p\" base_color=\""<<vec(m.albedo)<<"\" metallic=\""<<m.metallic<<"\" roughness=\""<<m.roughness<<"\" transmission_weight=\""<<m.transmission<<"\" ior=\""<<m.ior<<"\" emission_color=\""<<vec(m.emission)<<"\" emission_strength=\"1\"/>\n";
+  os<<"<shader name=\""<<name<<"\"><principled_bsdf name=\"p\" base_color=\""<<vec(m.albedo)<<"\" metallic=\""<<m.metallic<<"\" roughness=\""<<m.roughness<<"\" transmission_weight=\""<<m.transmission<<"\" ior=\""<<m.ior<<"\" emission_color=\""<<vec(m.emission)<<"\" emission_strength=\"1\"";
+  if(m.subsurface>0){
+   // Translate the native approximate scattering controls to Cycles random-walk parameters.
+   // Per-channel distances are relative, not an exact match for the native thin-surface probe.
+   V3 radii{std::max(.001f,m.scatterColor.x),std::max(.001f,m.scatterColor.y),std::max(.001f,m.scatterColor.z)};
+   os<<" subsurface_method=\"random_walk\" subsurface_weight=\""<<m.subsurface<<"\" subsurface_scale=\""<<m.scatterDistance<<"\" subsurface_radius=\""<<vec(radii)<<"\"";
+  }
+  os<<"/>\n";
   if(!g.uv.empty()){
    os<<"<texture_coordinate name=\"uvcoords\"/>\n";
    for(int i=0;i<4;i++)if(!g.maps[i].empty()){

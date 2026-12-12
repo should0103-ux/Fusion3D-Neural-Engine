@@ -57,5 +57,10 @@ jobs:
           path: |
             cycles-output/
             cycles-texture/render/
+            cycles-texture/normal-render/
+            cycles-texture/neutral-render/
+            cycles-texture/sphere-render/
+            cycles-texture/scatter-render/
+            cycles-texture/diffuse-render/
           if-no-files-found: error
           retention-days: 7
