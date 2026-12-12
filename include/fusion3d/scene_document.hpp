@@ -33,9 +33,13 @@ inline float animatedScalar(const Json& j,float time){
  for(size_t i=1;i<keys.size();i++){float b=scalar(keys[i].at("time"));if(time<=b){float a=scalar(keys[i-1].at("time"));return std::lerp(scalar(keys[i-1].at("value")),scalar(keys[i].at("value")),(time-a)/(b-a));}}
  return scalar(keys.back().at("value"));
 }
-inline Surface documentMaterial(const Json& j,float time=0){
+using TextureResolver=std::function<std::shared_ptr<const Texture>(const std::string&)>;
+inline Surface documentMaterial(const Json& j,float time=0,const TextureResolver& textures={}){
  Surface s;s.albedo=animatedVector(j.value("albedo",Json::array({.8,.8,.8})),time);s.metallic=animatedScalar(j.value("metallic",Json(0)),time);s.roughness=animatedScalar(j.value("roughness",Json(.5)),time);
  if(s.metallic<0||s.metallic>1||s.roughness<0||s.roughness>1||s.albedo.x<0||s.albedo.y<0||s.albedo.z<0||s.albedo.x>1||s.albedo.y>1||s.albedo.z>1)throw std::invalid_argument("Material values must be in [0,1]");
+ for(auto [key,map]:{std::pair{"colorMap",&s.colorMap},std::pair{"roughnessMap",&s.roughnessMap},std::pair{"metallicMap",&s.metallicMap}}){
+  if(j.contains(key)){if(!textures)throw std::invalid_argument("Texture resolver missing");*map=textures(j.at(key).get<std::string>());if(!*map)throw std::runtime_error("Texture not loaded");}
+ }
  return s;
 }
 inline glm::vec3 glmVector(V3 v){return {v.x,v.y,v.z};}
@@ -99,13 +103,14 @@ inline Mesh documentInlineMesh(const Json& obj){
   for(size_t i=0;i<3;i++){auto index=f[i].get<long long>();if(index<0||size_t(index)>=m.vertices.size())throw std::invalid_argument("Face index");ids[i]=size_t(index);}
   m.faces.push_back(ids);
  }
+ if(obj.contains("uv"))for(const auto& v:obj.at("uv")){if(!v.is_array()||v.size()!=2)throw std::invalid_argument("Expected UV pair");m.uv.push_back({scalar(v[0]),scalar(v[1])});}
  if(m.vertices.empty()||m.faces.empty())throw std::invalid_argument("Empty inline mesh");
  return m;
 }
 struct DocumentFrame{RayWorld world;CinematicCamera camera;};
 struct DocumentMeshPart{Mesh mesh;V3 albedo{.8f,.8f,.8f};};
 using MeshResolver=std::function<const std::vector<DocumentMeshPart>&(const std::string&)>;
-inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver& resolve={}){
+inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver& resolve={},const TextureResolver& textures={}){
  if(!std::isfinite(time))throw std::invalid_argument("Invalid time");
 
  DocumentFrame frame;const auto& cam=doc.at("camera");
@@ -114,7 +119,7 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
  frame.camera.focusDistance=animatedScalar(cam.value("focusDistance",Json(5)),time);
  if(doc.contains("light")){const auto& l=doc.at("light");frame.world.light.position=animatedVector(l.at("position"),time);frame.world.light.power=animatedVector(l.at("power"),time);}
  for(const auto& obj:doc.at("objects")){
-  auto kind=obj.at("type").get<std::string>();auto material=documentMaterial(obj.value("material",Json::object()),time);
+  auto kind=obj.at("type").get<std::string>();auto material=documentMaterial(obj.value("material",Json::object()),time,textures);
   if(kind=="sphere"){
    float r=scalar(obj.at("radius"));if(!(r>0))throw std::invalid_argument("Radius must be positive");
    frame.world.spheres.push_back({animatedVector(obj.at("position"),time),r,material});
@@ -131,13 +136,13 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
    const auto& parts=resolve(obj.at("asset").get<std::string>());
    if(parts.size()!=1&&(obj.contains("rig")||obj.contains("morphs")))throw std::invalid_argument("Explicit rig requires a single mesh part");
    for(const auto& part:parts){
-    auto surface=material;if(!obj.contains("material")||!obj.at("material").contains("albedo"))surface.albedo=part.albedo;
+    auto surface=material;if(!obj.contains("material")||!obj.at("material").contains("albedo"))surface.albedo=surface.colorMap?V3{1,1,1}:part.albedo;
     frame.world.addMesh(documentDeform(part.mesh,obj,time),transform,surface);
    }
   }else if(kind=="quad"){
    const auto& v=obj.at("vertices");if(v.size()!=4)throw std::invalid_argument("Quad needs four vertices");
    auto a=vector3(v[0]),b=vector3(v[1]),c=vector3(v[2]),d=vector3(v[3]);
-   frame.world.triangles.push_back({a,b,c,material});frame.world.triangles.push_back({a,c,d,material});
+   Mesh quad;quad.vertices={a,b,c,d};quad.faces={{0,1,2},{0,2,3}};quad.uv={{0,0},{1,0},{1,1},{0,1}};frame.world.addMesh(quad,Transform{},material);
   }else throw std::invalid_argument("Unsupported object type");
  }
  return frame;
