@@ -8,14 +8,15 @@ namespace fusion3d {
 inline void vkCheck(VkResult result,const char* what){if(result!=VK_SUCCESS)throw std::runtime_error(std::string(what)+": "+std::to_string(result));}
 using GpuVec=std::array<float,4>;
 inline GpuVec gv(V3 p,float w=0){return {p.x,p.y,p.z,w};}
-inline std::vector<GpuVec> packPreview(const RayWorld& world,const CinematicCamera& camera,int w,int h){
+inline std::vector<GpuVec> packPreview(const RayWorld& world,const CinematicCamera& camera,int w,int h,int samples=1,int bounces=0){
+ if(samples<1||samples>64||bounces<0||bounces>5||!std::isfinite(camera.apertureRadius)||camera.apertureRadius<0||!std::isfinite(camera.focusDistance)||camera.focusDistance<=0)throw std::invalid_argument("Compute sampling settings");
  if(w<1||h<1||w>4096||h>4096||!std::isfinite(camera.verticalFov)||camera.verticalFov<=1||camera.verticalFov>=179)throw std::invalid_argument("Preview settings");
  size_t count=world.spheres.size()+world.triangles.size();
- if(count>4096||size_t(w)*h*std::max(size_t(1),count)>200000000)throw std::invalid_argument("Compute preview workload exceeds limit");
+ if(count>4096||uint64_t(w)*h*std::max(size_t(1),count)*samples*(bounces+1)>200000000ULL)throw std::invalid_argument("Compute preview workload exceeds limit");
  auto f=unit(sub(camera.target,camera.position)),r=unit(cross(camera.up,f)),u=cross(f,r);
  std::vector<GpuVec> data={{float(w),float(h),float(count),std::tan(camera.verticalFov*.00872664626f)},
   gv(u,camera.position.x),gv(f,camera.position.z),gv(r,camera.position.y),
-  gv(world.light.position),gv(world.light.power),gv(times(world.environmentHorizon,world.environmentStrength)),gv(times(world.environmentZenith,world.environmentStrength))};
+  gv(world.light.position),gv(world.light.power),gv(times(world.environmentHorizon,world.environmentStrength)),gv(times(world.environmentZenith,world.environmentStrength)),{float(samples),float(bounces),world.light.radius,0},{camera.apertureRadius,camera.focusDistance,0,0}};
  auto material=[&](const Surface& m){data.push_back(gv(m.albedo,m.metallic));data.push_back(gv(m.emission));};
  for(const auto& s:world.spheres){data.push_back(gv(s.center,s.radius));data.push_back({0,0,0,s.material.roughness});data.push_back({});material(s.material);}
  for(const auto& t:world.triangles){data.push_back(gv(t.a));data.push_back(gv(t.b,t.material.roughness));data.push_back(gv(t.c));material(t.material);}
@@ -94,8 +95,8 @@ public:
  VulkanPreview(const VulkanPreview&)=delete;VulkanPreview& operator=(const VulkanPreview&)=delete;
  std::string deviceName()const{return properties.deviceName;}
  bool hardwareGPU()const{return properties.deviceType==VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU||properties.deviceType==VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;}
- std::vector<RGB> render(const RayWorld& world,const CinematicCamera& camera,int w,int h){
-  auto data=packPreview(world,camera,w,h);Buffer input(device),output(device);
+ std::vector<RGB> render(const RayWorld& world,const CinematicCamera& camera,int w,int h,int samples=1,int bounces=0){
+  auto data=packPreview(world,camera,w,h,samples,bounces);Buffer input(device),output(device);
   VkDeviceSize inputBytes=data.size()*sizeof(GpuVec),outputBytes=size_t(w)*h*sizeof(uint32_t);
   initBuffer(input,inputBytes);initBuffer(output,outputBytes);std::memcpy(input.mapped,data.data(),size_t(inputBytes));
   struct Dispatch {VkDevice d;VkCommandPool pool;VkDescriptorPool descriptors=VK_NULL_HANDLE;VkCommandBuffer cmd=VK_NULL_HANDLE;VkFence fence=VK_NULL_HANDLE;bool submitted=false;~Dispatch(){if(submitted)vkDeviceWaitIdle(d);if(fence)vkDestroyFence(d,fence,nullptr);if(cmd)vkFreeCommandBuffers(d,pool,1,&cmd);if(descriptors)vkDestroyDescriptorPool(d,descriptors,nullptr);}} job{device,pool};

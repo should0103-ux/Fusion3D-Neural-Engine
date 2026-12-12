@@ -121,6 +121,11 @@ jobs:
         run: |
           ffmpeg -hide_banner -loglevel error -framerate 24 -i build/compute-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-compute.mp4
           ffmpeg -v error -i fusion-compute.mp4 -f null -
+      - name: Export stochastic Vulkan rendering
+        run: |
+          build/FusionComputePreview assets/scenes/compute-path.json build/preview.comp.spv build/compute-path-frames
+          ffmpeg -hide_banner -loglevel error -framerate 24 -i build/compute-path-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-compute-path.mp4
+          ffmpeg -v error -i fusion-compute-path.mp4 -f null -
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -155,5 +160,6 @@ jobs:
             fusion-stereo-texture.png
             fusion-mesh-edit.mp4
             fusion-compute.mp4
+            fusion-compute-path.mp4
           retention-days: 7
           if-no-files-found: error
