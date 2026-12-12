@@ -15,6 +15,7 @@ def main():
     p.add_argument("--width",type=int,default=192);p.add_argument("--height",type=int,default=128)
     p.add_argument("--samples",type=int,default=16)
     p.add_argument("--require-lights",action="store_true")
+    p.add_argument("--require-base-texture",action="store_true")
     p.add_argument("--light-intensity-scale",type=float,default=1.0)
     p.add_argument("--verify-light-contribution",action="store_true")
     a=p.parse_args(sys.argv[sys.argv.index("--")+1:])
@@ -31,6 +32,23 @@ def main():
     cameras=[o for o in scene.objects if o.type=="CAMERA"]
     if not meshes or len(cameras)!=1 or not any(o.data.materials for o in meshes):raise RuntimeError("Expected imported editable geometry, camera and material")
     scene.camera=cameras[0]
+    texture_images=[]
+    if a.require_base_texture:
+        for mesh in meshes:
+            for material in mesh.data.materials:
+                if not material or not material.use_nodes:continue
+                for node in material.node_tree.nodes:
+                    if node.type=="BSDF_PRINCIPLED":
+                        links=node.inputs["Base Color"].links
+                        for link in links:
+                            upstream=link.from_node
+                            if upstream.type=="TEX_IMAGE" and upstream.image is not None:
+                                if not mesh.data.uv_layers:raise RuntimeError("Textured mesh lost UVs")
+                                texture_images.append(upstream.image)
+        if not texture_images:raise RuntimeError("No editable connected base-color texture imported")
+        bpy.ops.file.pack_all()
+        if not all(image.packed_file and image.size[0]>0 for image in texture_images):
+            raise RuntimeError("Imported texture missing packed pixels")
     first,last=scene.frame_start,scene.frame_end
     scene.frame_set(first);start=list(scene.camera.matrix_world.translation)
     scene.frame_set(last);end=list(scene.camera.matrix_world.translation)
@@ -76,6 +94,8 @@ def main():
             "imported_light_count":len(imported_lights),"imported_light_names":[o.name for o in imported_lights],
             "radiometric_parity_verified":False,"light_intensity_scale":a.light_intensity_scale,
             "imported_light_data":light_data,"light_off_comparison":a.verify_light_contribution,
+            "base_texture_count":len(set(image.name for image in texture_images)),
+            "packed_base_texture_count":len(set(image.name for image in texture_images if image.packed_file)),
             "evaluated_geometry_not_native_rig":True}
     (out/"report.json").write_text(json.dumps(report,indent=2))
 if __name__=="__main__":main()
