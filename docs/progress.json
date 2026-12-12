@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "57696ff88f642bb41cac55a0571f5ede3dc397a7",
+  "as_of_commit": "c7f2e0e6adeddf35e6f665f22d01be780a14462f",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -19,13 +19,13 @@
       "id": "G03",
       "title": "3D asset interchange",
       "score": 1,
-      "evidence": "OBJ/GLB, evaluated USD and native weighted/rotated rig transfer verified. Automatic weight interchange passed 49004938592. Base-color UV/PNG imported and packed but rendered grayscale in 49005220408/49005470674; static/default USD correction pending 49005684868."
+      "evidence": "Weighted/rotated/automatic rig interchange verified. USD PNG connected image and packing passed but grayscale render remains unresolved; static/default retry 49005684868 failed. Global clipping experiment regressed untextured render 49006608095; reverted global clipping and scoped experimental local clipping to texture preview, CI 49006952934 pending."
     },
     {
       "id": "G04",
       "title": "PBR textures and materials",
       "score": 1,
-      "evidence": "Native scalar and embedded color/metal/roughness/normal textures verified. USD untinted base texture and UV node/packing checks passed but color-render acceptance failed; default-value correction and projected bounds diagnostics queued. Other maps and filtering/tint fidelity remain open."
+      "evidence": "Native color/metal/roughness/normal textures verified. USD imported UV and packed PNG but color render remains grayscale. Texture-only clipping and isolated emission diagnostic added, retry 49006952934 pending; strict color threshold unchanged."
     },
     {
       "id": "G05",
@@ -43,13 +43,13 @@
       "id": "G07",
       "title": "Character rigging, IK, retargeting and motion",
       "score": 1,
-      "evidence": "Native IK and video pose inference verified; editable weighted/rotated skeleton and synthetic 19-joint auto-binding parity and reopen passed 49004938592. Animated morph transfer with skin deformation added; actual test pending. Natural multi-character motion remains open."
+      "evidence": "Native IK, pose capture and editable weighted/rotated/19-joint synthetic auto-binding verified. Combined morph+skin Blender acceptance remains pending; workflow runs rig checks ahead of texture test."
     },
     {
       "id": "G08",
       "title": "Facial expression and speech animation",
       "score": 1,
-      "evidence": "MediaPipe/Rhubarb/Piper tests verified. Added editable morph shape keys with sampled scalar tracks in Blender and browser weight keyframes/preview; CI pending. Realistic facial rigs and lip-sync accuracy remain open."
+      "evidence": "MediaPipe/Rhubarb/Piper verified; actual Chromium morph weight keyframes, undo/redo and JSON export passed 49005584018. Combined Blender morph+skin acceptance pending; realistic facial motion and lip-sync accuracy open."
     },
     {
       "id": "G09",
@@ -73,7 +73,7 @@
       "id": "G12",
       "title": "Realistic human character generation",
       "score": 0,
-      "evidence": "Existing separately licensed clothed GLB character studio import/animation/render passed 49000958386. Automatic human geometry, skin, hair and rig generation remain unverified; asset import is not generation."
+      "evidence": "Optional external MPFB 2.0.17 parametric clothed adult character creation adapter, required system clothes/hair/skin/eyes, rig, animation and actual Blender rendering acceptance committed. External dependencies and generation CI 49006883646 running. Existing asset studio verified; automatic character generation not yet accepted."
     },
     {
       "id": "G13",
@@ -103,13 +103,13 @@
       "id": "G17",
       "title": "Professional unified editor",
       "score": 1,
-      "evidence": "Actual Chromium editor and animated camera parity passed. New editable morph weight controls, preview and undo/redo regression added; CI 49005584018 pending. Professional full tools and physical-device acceptance remain."
+      "evidence": "Actual Chromium editor and animated camera parity verified; browser morph editing, undo/redo and export passed 49005584018. Full professional tools and physical-device acceptance remain."
     },
     {
       "id": "G18",
       "title": "Direct Blender and licensed Unreal integration",
       "score": 1,
-      "evidence": "Actual Blender weighted/rotated skeleton and synthetic 19-joint auto-binding parity verified. Morph shape-key transfer and USD texture rendering correction pending 49005684868. General rig/material interchange and licensed Unreal runtime remain open."
+      "evidence": "Actual Blender weighted/rotated/automatic skin parity verified; combined morph and texture render correction pending. Untextured render regression 49006608095 identified and global clipping change reverted; retry 49006952934 queued. Licensed Unreal runtime remains unverified."
     },
     {
       "id": "G19",
@@ -178,20 +178,26 @@
     49004731838,
     49004938592,
     49004938488,
-    49005220413
-  ],
-  "pending_runs": [
+    49005220413,
     49005470524,
     49005583872,
     49005584018,
-    49005684868,
-    49005684927
+    49005684927,
+    49006608060
+  ],
+  "pending_runs": [
+    49006883646,
+    49006883644,
+    49006952934,
+    49006952922
   ],
   "failed_runs": [
     48992379379,
     49002987419,
     49004202479,
     49005220408,
-    49005470674
+    49005470674,
+    49005684868,
+    49006608095
   ]
 }
