@@ -93,3 +93,31 @@ export function editVertex(ob,index,t,offset,animate){
  if(!matches.length)ob.vertexEdits.push({index,offset:setTrack([0,0,0],t,offset,animate,[0,0,0])});
  else matches[0].offset=setTrack(matches[0].offset,t,offset,animate,[0,0,0]);
 }
+
+/** Bounded, isolated snapshots. Entries include UI context, but only scene changes make history. */
+export class SceneHistory {
+ constructor(maxEntries=40,maxBytes=32*1024*1024){
+  if(!Number.isInteger(maxEntries)||maxEntries<1||!Number.isInteger(maxBytes)||maxBytes<1024)throw Error("Invalid history budget");
+  this.maxEntries=maxEntries;this.maxBytes=maxBytes;this.past=[];this.future=[];
+ }
+ encode(state){return JSON.stringify(state);}
+ size(stack){return stack.reduce((sum,s)=>sum+2*s.length,0);}
+ trim(stack){while(stack.length>this.maxEntries||this.size(stack)>this.maxBytes)stack.shift();}
+ get canUndo(){return this.past.length>0;}
+ get canRedo(){return this.future.length>0;}
+ record(before,after){
+  if(JSON.stringify(before.scene)===JSON.stringify(after.scene))return false;
+  this.future=[];this.past.push(this.encode(before));this.trim(this.past);return true;
+ }
+ undo(current){
+  if(!this.canUndo)return null;
+  const previous=this.past.pop();this.future.push(this.encode(current));this.trim(this.future);
+  return JSON.parse(previous);
+ }
+ redo(current){
+  if(!this.canRedo)return null;
+  const next=this.future.pop();this.past.push(this.encode(current));this.trim(this.past);
+  return JSON.parse(next);
+ }
+ clear(){this.past=[];this.future=[];}
+}

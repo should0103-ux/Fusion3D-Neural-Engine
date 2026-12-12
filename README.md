@@ -58,3 +58,6 @@ With official Blender 4.5.3 installed, export a native scene with scripts/usd_ex
 
 ### Persistent world library
 `python3 scripts/world_registry.py publish worlds studio assets/scenes/integrated-cinematic.json` publishes a self-contained native scene snapshot and prints its full SHA256 version. Use `{"frames":4,"worldScene":{"name":"studio","version":"FULL_VERSION"}}` in a storyboard with `--world-registry worlds`. Every shot checks and copies the pinned content, independent of the original source files. Optional explicit `cameraOverride` replaces the camera and stored shot-camera schedule only. Original objects, materials, rigs and animation tracks stay unchanged; FPS and temporal constraints still apply. Versioned content preserves authored identity, not automatic semantic character memory. Tests configured.
+
+### Reversible native scene editing
+The browser editor now has bounded snapshot Undo/Redo (40 entries, approximately 32 MiB per stack), buttons and Ctrl/Cmd-Z / Ctrl/Cmd-Shift-Z shortcuts outside editable input fields. Scene-changing actions, including file import and generated scene replacement, are undoable while selection and scrubbing alone do not create history entries. Failed synchronous edits restore the previous scene. This is in-session history, not persistent project history or a full professional modeling command system.

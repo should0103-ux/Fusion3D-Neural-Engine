@@ -1,6 +1,7 @@
-import {clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
+import {SceneHistory,clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
 const el=id=>document.getElementById(id),canvas=el("preview"),ctx=canvas.getContext("2d");
 let scene=defaultScene(),selected=0,vertexIndex=0,playing=false,start=0,handle=0;
+const history=new SceneHistory();
 const time=()=>Number(el("time").value), duration=()=>Math.max(0,(scene.render.frames-1)/scene.render.fps);
 const sceneTime=()=>time()*(scene.render.motionSpeed??1),current=()=>scene.objects[selected];
 const message=t=>el("message").textContent=t;
@@ -56,6 +57,7 @@ function readVec(id){const v=[...el(id).querySelectorAll("input")].map(e=>Number
 function sync(){
  const t=sceneTime(),ob=current(),mat=ob?.material??{},{camera:cam,time:ct}=activeCamera(scene,t);
  el("time").max=duration();el("timeLabel").textContent=time().toFixed(2)+" s";
+ el("undo").disabled=!history.canUndo;el("redo").disabled=!history.canRedo;
  el("objects").replaceChildren(...scene.objects.map((o,i)=>new Option(o.name??o.type+" "+(i+1),i)));el("objects").value=String(selected);
  setVec("position",sample(ob?.position,t,[0,0,0]));el("radius").value=ob?.type==="hair"?sample(ob.radius,t,.012):ob?.radius??1;el("radius").disabled=!["sphere","hair"].includes(ob?.type);
  setVec("wind",sample(ob?.wind,t,[0,0,0]));el("wind").querySelectorAll("input").forEach(e=>e.disabled=ob?.type!=="hair");
@@ -84,7 +86,29 @@ function sync(){
  draw();
 }
 const track=(o,key,value,fallback)=>{o[key]=setTrack(o[key],sceneTime(),value,el("key").checked,fallback);};
-function action(fn){return ()=>{try{fn();sync();message("");}catch(e){message(e.message);}};}
+function snapshot(){return {scene:clone(scene),selected,vertexIndex,time:time()};}
+function restore(s){scene=clone(s.scene);selected=Math.max(0,Math.min(s.selected,scene.objects.length-1));vertexIndex=s.vertexIndex;el("time").max=duration();el("time").value=Math.max(0,Math.min(s.time,duration()));}
+function refreshHistory(){el("undo").disabled=!history.canUndo;el("redo").disabled=!history.canRedo;}
+function transaction(fn){
+ const before=snapshot();
+ try{fn();validate(scene);sync();history.record(before,snapshot());refreshHistory();return true;}
+ catch(e){restore(before);try{sync();}catch{}message(e.message);return false;}
+}
+function action(fn){return ()=>{if(transaction(fn))message("");};}
+function navigateHistory(redo){
+ stop();
+ const next=redo?history.redo(snapshot()):history.undo(snapshot());
+ if(next){restore(next);sync();message(redo?"Edit restored":"Edit undone");}
+}
+el("undo").onclick=()=>navigateHistory(false);
+el("redo").onclick=()=>navigateHistory(true);
+document.addEventListener("keydown",event=>{
+ const tag=event.target?.tagName;
+ if(["INPUT","TEXTAREA","SELECT"].includes(tag)||event.target?.isContentEditable)return;
+ if((event.ctrlKey||event.metaKey)&&!event.altKey&&["z","y"].includes(event.key.toLowerCase())){
+  event.preventDefault();navigateHistory(event.shiftKey||event.key.toLowerCase()==="y");
+ }
+});
 function number(id,min,max){const n=Number(el(id).value);if(!Number.isFinite(n)||n<min||n>max)throw Error("Invalid "+id);return n;}
 el("objects").onchange=action(()=>{selected=Number(el("objects").value);vertexIndex=0;});
 el("add").onclick=action(()=>{scene.objects.push({type:"sphere",name:"Sphere "+(scene.objects.length+1),position:[0,0,0],radius:.7,material:{albedo:[.4,.5,.65],roughness:.5,metallic:0}});selected=scene.objects.length-1;});
@@ -115,7 +139,7 @@ el("time").oninput=sync;
 function stop(){playing=false;cancelAnimationFrame(handle);el("play").textContent="Play";}
 el("play").onclick=()=>{if(playing){stop();return;}playing=true;el("play").textContent="Pause";start=performance.now()-1000*time();const loop=now=>{if(!playing)return;let t=(now-start)/1000;if(t>=duration()){el("time").value=duration();sync();stop();return;}el("time").value=t;sync();handle=requestAnimationFrame(loop);};handle=requestAnimationFrame(loop);};
 el("open").onclick=()=>el("file").click();
-el("file").onchange=async()=>{try{const f=el("file").files[0];if(!f)return;if(f.size>8*1024*1024)throw Error("Scene file too large");let d=validate(JSON.parse(await f.text()));stop();scene=d;selected=0;el("time").value=0;sync();message("Scene loaded");}catch(e){message(e.message);}finally{el("file").value="";}};
+el("file").onchange=async()=>{try{const f=el("file").files[0];if(!f)return;if(f.size>8*1024*1024)throw Error("Scene file too large");let d=validate(JSON.parse(await f.text()));stop();if(transaction(()=>{scene=d;selected=0;vertexIndex=0;el("time").value=0;}))message("Scene loaded (Undo restores previous scene)");}catch(e){message(e.message);}finally{el("file").value="";}};
 el("save").onclick=()=>{try{validate(scene);const url=URL.createObjectURL(new Blob([JSON.stringify(scene,null,2)+"\n"],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="fusion-scene.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message("Scene JSON exported. Keep its relative assets beside the file.");}catch(e){message(e.message);}};
 let videoURL;
 el("render").onclick=async()=>{
@@ -146,7 +170,7 @@ el("generate").onclick=async()=>{
   const {token}=await session.json();
   const res=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json","X-Fusion-Token":token},body:JSON.stringify({prompt})});
   const data=await res.json();if(!res.ok)throw Error(data.error||"Generation failed");
-  const next=validate(data);stop();scene=next;selected=0;el("time").value=0;sync();message("Editable scene generated");
+  const next=validate(data);stop();if(transaction(()=>{scene=next;selected=0;vertexIndex=0;el("time").value=0;}))message("Editable scene generated (Undo restores previous scene)");
  }catch(e){message(e.message);}finally{btn.disabled=false;}
 };
 sync();

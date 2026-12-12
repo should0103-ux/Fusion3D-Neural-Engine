@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "14ebdda765560d2f7616ece0b505669ded3381f9",
+  "as_of_commit": "900f2b0a92722aaca579dc807c233f040c4a6ca3",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -96,20 +96,20 @@
     {
       "id": "G16",
       "title": "Persistent world and character continuity",
-      "score": 0,
-      "evidence": "Content-addressed persistent native world library and pinned multi-shot reuse implemented; verification pending. Automatic semantic identity management remains open."
+      "score": 1,
+      "evidence": "World library unit and actual pinned multi-shot production jobs passed in 48991271480; full workflow still running at check. Automatic semantic identity management remains open."
     },
     {
       "id": "G17",
       "title": "Professional unified editor",
       "score": 1,
-      "evidence": "Local browser editor prototype; complete Blender/Unreal-class UI, undo, keyframes, scene tools and device workflow remain"
+      "evidence": "Local browser editor prototype; bounded undo/redo and rollback implemented, tests pending. Complete modeling, timeline, rig tools and device workflow remain."
     },
     {
       "id": "G18",
       "title": "Direct Blender and licensed Unreal integration",
-      "score": 0,
-      "evidence": "Official Blender 4.5.3 application USD import/editable blend and actual render workflow implemented; execution pending. Direct Unreal runtime remains unverified."
+      "score": 1,
+      "evidence": "Actual Blender 4.5.3 import, editable blend reopen, camera motion and Cycles renders passed (48990851737). Native rigs/lights and Unreal runtime remain open."
     },
     {
       "id": "G19",
@@ -124,10 +124,10 @@
       "evidence": "No representative original realistic human production benchmark, comparative quality validation, physical GPU or device acceptance"
     }
   ],
-  "points": 17,
+  "points": 19,
   "max_points": 40,
-  "progress_percent": 42.5,
-  "remaining_score_percent": 57.5,
+  "progress_percent": 47.5,
+  "remaining_score_percent": 52.5,
   "fully_accepted_gates": 1,
   "gate_count": 20,
   "verified_runs": [
@@ -138,10 +138,11 @@
     48951616201,
     48954839815,
     48955098219,
-    48990243178
+    48990243178,
+    48990851737,
+    48990851688
   ],
   "pending_runs": [
-    48990851688,
-    48990851737
+    48991271480
   ]
 }
