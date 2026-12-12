@@ -8,7 +8,9 @@ on:
       - 'scripts/fusion_render.py'
       - 'scripts/cycles_acceptance.py'
       - 'scripts/cycles_texture_acceptance.py'
-      - 'include/fusion3d/cycles_xml.hpp'
+      - 'include/fusion3d/**'
+      - 'src/renderer/document_render.cpp'
+      - 'CMakeLists.txt'
 permissions:
   contents: read
 jobs:
@@ -27,7 +29,14 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build --target FusionDocumentRender -j 2
+      - name: Restore pinned standalone Cycles build
+        id: cycles-cache
+        uses: actions/cache@v4
+        with:
+          path: cycles-install
+          key: cycles-standalone-ubuntu24-${{ runner.arch }}-${{ env.CYCLES_REVISION }}-${{ hashFiles('.github/workflows/cycles.yml') }}
       - name: Fetch pinned Apache-licensed Cycles source
+        if: steps.cycles-cache.outputs.cache-hit != 'true'
         run: |
           git init upstream-cycles
           git -C upstream-cycles remote add origin https://github.com/blender/cycles.git
@@ -35,15 +44,20 @@ jobs:
           git -C upstream-cycles checkout --detach FETCH_HEAD
           git -C upstream-cycles rev-parse HEAD
       - name: Fetch upstream pinned dependency bundle
+        if: steps.cycles-cache.outputs.cache-hit != 'true'
         run: |
           cd upstream-cycles
           python3 src/cmake/make_update.py --no-cycles
           git submodule status lib/linux_x64
           df -h .
       - name: Build standalone CPU Cycles without Blender application
+        if: steps.cycles-cache.outputs.cache-hit != 'true'
         run: |
           cmake -S upstream-cycles -B cycles-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/cycles-install" -DWITH_LIBS_PRECOMPILED=ON -DWITH_CYCLES_ALEMBIC=OFF -DWITH_CYCLES_EMBREE=OFF -DWITH_CYCLES_OPENIMAGEDENOISE=OFF -DWITH_CYCLES_OPENSUBDIV=OFF -DWITH_CYCLES_OPENVDB=OFF -DWITH_CYCLES_NANOVDB=OFF -DWITH_CYCLES_OSL=OFF -DWITH_CYCLES_USD=OFF -DWITH_CYCLES_HYDRA_RENDER_DELEGATE=OFF -DWITH_CYCLES_DEVICE_CUDA=OFF -DWITH_CYCLES_DEVICE_OPTIX=OFF -DWITH_CYCLES_DEVICE_HIP=OFF -DWITH_CYCLES_DEVICE_ONEAPI=OFF -DWITH_CYCLES_NATIVE_ONLY=ON -DWITH_CYCLES_PUGIXML=ON
           cmake --build cycles-build --target install -j 2
+      - name: Verify installed or cached Cycles executable
+        run: |
+          test -x cycles-install/cycles
           cycles-install/cycles --version
       - name: Render actual standalone Cycles frames from native animation
         run: |

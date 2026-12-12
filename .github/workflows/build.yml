@@ -9,13 +9,6 @@ jobs:
       - run: cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DFUSION3D_REQUIRE_EMBREE=ON -DFUSION3D_REQUIRE_COMPUTE=ON -DFUSION3D_REQUIRE_MIKKTSPACE=ON -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
-      - name: Verify integrated multi-shot video production
-        run: python3 scripts/production_acceptance.py assets/storyboards/studio.json build/studio-production build
-      - name: Verify native object selection masks
-        run: |
-          /usr/bin/python3 scripts/selection_mask_acceptance.py build/FusionDocumentRender assets/scenes/selection-mask.json build/selection-masks
-          /usr/bin/python3 scripts/selected_refinement_acceptance.py build/FusionDocumentRender assets/scenes/selection-mask.json build/selected-refinement
-          /usr/bin/python3 scripts/coverage_mask_acceptance.py build/FusionDocumentRender assets/scenes/selection-mask.json build/coverage-masks
       - name: Verify standalone Cycles XML bridge
         run: |
           build/FusionDocumentRender --cycles-xml assets/scenes/cycles-study.json build/cycles-xml 0 11
@@ -199,16 +192,50 @@ jobs:
             fusion-one-command.mp4
             fusion-humanoid-rig.mp4
             fusion-one-command-report.json
-            build/selection-masks/mask*.png
-            build/selection-masks/composite*.png
-            build/selected-refinement/inputs/manifest.json
-            build/coverage-masks/blur/mask00002.png
+          retention-days: 7
+          if-no-files-found: error
+
+  production:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev libembree-dev python3-opencv python3-pil glslang-tools espeak-ng
+      - run: cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DFUSION3D_REQUIRE_EMBREE=ON -DFUSION3D_REQUIRE_COMPUTE=ON -DFUSION3D_REQUIRE_MIKKTSPACE=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --target FusionDocumentRender -j 2
+      - name: Verify integrated multi-shot video production
+        run: python3 scripts/production_acceptance.py assets/storyboards/studio.json build/studio-production build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fusion3d-production-packages
+          path: |
             build/studio-production/
             build/narrated-production/
             build/native-production/
             build/glb-production/
-          retention-days: 7
           if-no-files-found: error
+          retention-days: 7
+
+  refinement:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev libembree-dev python3-opencv python3-pil glslang-tools espeak-ng
+      - run: cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DFUSION3D_REQUIRE_EMBREE=ON -DFUSION3D_REQUIRE_COMPUTE=ON -DFUSION3D_REQUIRE_MIKKTSPACE=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --target FusionDocumentRender -j 2
+      - name: Verify native object selection masks
+        run: |
+          /usr/bin/python3 scripts/selection_mask_acceptance.py build/FusionDocumentRender assets/scenes/selection-mask.json build/selection-masks
+          /usr/bin/python3 scripts/selected_refinement_acceptance.py build/FusionDocumentRender assets/scenes/selection-mask.json build/selected-refinement
+          /usr/bin/python3 scripts/coverage_mask_acceptance.py build/FusionDocumentRender assets/scenes/selection-mask.json build/coverage-masks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fusion3d-selected-refinement
+          path: |
+            build/selection-masks/
+            build/selected-refinement/
+            build/coverage-masks/blur/mask00002.png
+          if-no-files-found: error
+          retention-days: 7
 
   independent-tools:
     runs-on: ubuntu-latest

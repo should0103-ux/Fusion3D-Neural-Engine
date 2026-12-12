@@ -56,7 +56,7 @@ def merge(package,edited,full,output,encode=True):
             video=delivery/"video.mp4"
             subprocess.run(["ffmpeg","-nostdin","-v","error","-framerate",str(m["fps"]),"-i",str(delivery/"frame%05d.png"),"-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",str(video)],check=True,timeout=600)
             info=json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=nb_frames,width,height","-of","json",str(video)]))["streams"][0]
-            if int(info["nb_frames"])!=len(all_frames):raise RuntimeError("Encoded frame count mismatch")
+            if int(info["nb_frames"])!=len(all_frames) or (info["width"],info["height"])!=source[0].size:raise RuntimeError("Encoded frame count or dimensions mismatch")
             subprocess.run(["ffmpeg","-v","error","-i",str(video),"-f","null","-"],check=True,timeout=600)
         if hashes!=[digest(p) for p in all_frames]:raise RuntimeError("Native timeline changed")
         verify_package(package)
