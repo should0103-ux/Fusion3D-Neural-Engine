@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "c7f2e0e6adeddf35e6f665f22d01be780a14462f",
+  "as_of_commit": "e2452d1516827557c33f78cf1428e4860bdaa68d",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -19,7 +19,7 @@
       "id": "G03",
       "title": "3D asset interchange",
       "score": 1,
-      "evidence": "Weighted/rotated/automatic rig interchange verified. USD PNG connected image and packing passed but grayscale render remains unresolved; static/default retry 49005684868 failed. Global clipping experiment regressed untextured render 49006608095; reverted global clipping and scoped experimental local clipping to texture preview, CI 49006952934 pending."
+      "evidence": "Weighted/rotated/automatic rig parity previously passed. Untextured USD and calibrated lighting restored and passed in 49006952934; later rig step failed due to quaternion dispatch regression, fixed in 0b49771e. Texture color render still unresolved; retry 49008427729 pending."
     },
     {
       "id": "G04",
@@ -43,7 +43,7 @@
       "id": "G07",
       "title": "Character rigging, IK, retargeting and motion",
       "score": 1,
-      "evidence": "Native IK, pose capture and editable weighted/rotated/19-joint synthetic auto-binding verified. Combined morph+skin Blender acceptance remains pending; workflow runs rig checks ahead of texture test."
+      "evidence": "Native IK, pose capture and weighted/rotated/19-joint auto-binding verified. Quaternion dispatch regression in new scalar morph bridge identified and corrected; combined morph+skin parity pending 49008427729. Generated MPFB armature/action passed; natural multi-character motion remains open."
     },
     {
       "id": "G08",
@@ -72,8 +72,8 @@
     {
       "id": "G12",
       "title": "Realistic human character generation",
-      "score": 0,
-      "evidence": "Optional external MPFB 2.0.17 parametric clothed adult character creation adapter, required system clothes/hair/skin/eyes, rig, animation and actual Blender rendering acceptance committed. External dependencies and generation CI 49006883646 running. Existing asset studio verified; automatic character generation not yet accepted."
+      "score": 1,
+      "evidence": "Actual external MPFB 2.0.17 dressed adult parametric character generation, hair/skin/clothes, armature, keyed animation, three rendered frames and editable blend reopening passed 49006883646. Asset pack bytes pinned; generated two-shot narrated production added, CI 49008553486 pending. Photorealistic quality, diverse generated characters and prompt-driven synthesis unverified."
     },
     {
       "id": "G13",
@@ -109,7 +109,7 @@
       "id": "G18",
       "title": "Direct Blender and licensed Unreal integration",
       "score": 1,
-      "evidence": "Actual Blender weighted/rotated/automatic skin parity verified; combined morph and texture render correction pending. Untextured render regression 49006608095 identified and global clipping change reverted; retry 49006952934 queued. Licensed Unreal runtime remains unverified."
+      "evidence": "Actual Blender application import, calibrated lights, weighted/rotated/automatic skin parity and MPFB creation verified. Existing untextured USD regression recovered in 49006952934; quaternion dispatch fix pending revalidation. General rig/material interchange and licensed Unreal runtime remain open."
     },
     {
       "id": "G19",
@@ -121,13 +121,13 @@
       "id": "G20",
       "title": "Final quality, stability and performance acceptance",
       "score": 1,
-      "evidence": "Short two-shot technical human-asset benchmark passed 49000958386; strict auto-framing passed 49003630976 and extended 72-frame narrated studio passed 49003710804. Partial technical quality only; subjective reference comparison, automatic human synthesis, physical GPU and production/device acceptance remain open."
+      "evidence": "Short two-shot technical human-asset benchmark passed 49000958386; strict auto-framing passed 49003630976 and extended 72-frame narrated studio passed 49003710804. Partial technical quality only; subjective reference comparison, automatic human synthesis, physical GPU and production/device acceptance remain open. Actual parametric generation and three-frame render passed 49006883646; generated full 24-frame narrated studio acceptance pending."
     }
   ],
-  "points": 20,
+  "points": 21,
   "max_points": 40,
-  "progress_percent": 50,
-  "remaining_score_percent": 50,
+  "progress_percent": 52.5,
+  "remaining_score_percent": 47.5,
   "fully_accepted_gates": 1,
   "gate_count": 20,
   "verified_runs": [
@@ -183,13 +183,16 @@
     49005583872,
     49005584018,
     49005684927,
-    49006608060
-  ],
-  "pending_runs": [
+    49006608060,
     49006883646,
     49006883644,
-    49006952934,
     49006952922
+  ],
+  "pending_runs": [
+    49008427647,
+    49008427729,
+    49008553486,
+    49008553565
   ],
   "failed_runs": [
     48992379379,
@@ -198,6 +201,7 @@
     49005220408,
     49005470674,
     49005684868,
-    49006608095
+    49006608095,
+    49006952934
   ]
 }
