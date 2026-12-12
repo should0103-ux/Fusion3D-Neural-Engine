@@ -1,0 +1,152 @@
+"""Loopback-only Fusion3D render bridge. No remote uploads or shell execution."""
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+MAX_BODY = 2 * 1024 * 1024
+MAX_WORK = 100_000_000
+EDITOR = Path(__file__).resolve().parent
+STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
+          "/editor.mjs": ("editor.mjs", "text/javascript; charset=utf-8"),
+          "/scene.mjs": ("scene.mjs", "text/javascript; charset=utf-8")}
+BUSY = threading.Lock()
+
+def validate_scene(doc):
+    if not isinstance(doc, dict) or not isinstance(doc.get("camera"), dict):
+        raise ValueError("Expected scene document")
+    r = doc.get("render")
+    if not isinstance(r, dict):
+        raise ValueError("Missing render settings")
+    for key, lo, hi in (("width", 16, 1280), ("height", 16, 720),
+                        ("fps", 1, 60), ("frames", 1, 240), ("samples", 1, 64)):
+        v = r.get(key)
+        if type(v) is not int or not lo <= v <= hi:
+            raise ValueError("Bridge render limit: " + key)
+    if r["width"] % 2 or r["height"] % 2:
+        raise ValueError("Video dimensions must be even")
+    if math.prod(r[k] for k in ("width", "height", "frames", "samples")) > MAX_WORK:
+        raise ValueError("Preview exceeds local render budget")
+    objects = doc.get("objects")
+    if not isinstance(objects, list) or len(objects) > 64:
+        raise ValueError("Maximum 64 objects")
+    lights = doc.get("lights", [])
+    if not isinstance(lights, list) or len(lights) > 8:
+        raise ValueError("Maximum 8 additional lights")
+    triangles = 0
+    for obj in objects:
+        if not isinstance(obj, dict) or obj.get("type") not in ("sphere", "quad", "mesh"):
+            raise ValueError("Unknown object type")
+        if "asset" in obj or "clip" in obj:
+            raise ValueError("Bridge accepts inline geometry only; use native CLI for file assets")
+        mat = obj.get("material", {})
+        if not isinstance(mat, dict) or any(k in mat for k in ("colorMap", "normalMap", "roughnessMap", "metallicMap")):
+            raise ValueError("External texture files require native CLI")
+        if obj["type"] == "mesh":
+            v, f = obj.get("vertices"), obj.get("faces")
+            if not isinstance(v, list) or not isinstance(f, list) or len(v) > 20000:
+                raise ValueError("Invalid inline mesh")
+            triangles += len(f)
+            if triangles > 20000:
+                raise ValueError("Maximum 20,000 triangles")
+    return r
+
+def render_mp4(doc, renderer, ffmpeg="ffmpeg"):
+    r = validate_scene(doc)
+    with tempfile.TemporaryDirectory(prefix="fusion3d-") as tmp:
+        root = Path(tmp)
+        scene = root / "scene.json"
+        scene.write_text(json.dumps(doc, allow_nan=False), encoding="utf-8")
+        frames = root / "frames"
+        subprocess.run([str(renderer), str(scene), str(frames)], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120)
+        out = root / "video.mp4"
+        subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin",
+                        "-framerate", str(r["fps"]), "-i", str(frames / "frame%05d.ppm"),
+                        "-frames:v", str(r["frames"]), "-c:v", "libx264", "-pix_fmt",
+                        "yuv420p", "-movflags", "+faststart", str(out)], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60)
+        if out.stat().st_size > 32 * 1024 * 1024:
+            raise ValueError("Preview video exceeds size limit")
+        return out.read_bytes()
+
+class Handler(BaseHTTPRequestHandler):
+    def send_data(self, code, data, mime):
+        self.send_response(code)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def error(self, code, message):
+        self.send_data(code, json.dumps({"error": message}).encode(), "application/json")
+
+    def valid_host(self):
+        return self.headers.get("Host") == self.server.expected_host
+
+    def do_GET(self):
+        if not self.valid_host():
+            return self.error(403, "Invalid host")
+        path = urlsplit(self.path).path
+        if path == "/api/session":
+            return self.send_data(200, json.dumps({"token": self.server.token}).encode(), "application/json")
+        if path not in STATIC:
+            return self.error(404, "Not found")
+        file, mime = STATIC[path]
+        self.send_data(200, (EDITOR / file).read_bytes(), mime)
+
+    def do_POST(self):
+        if not self.valid_host() or self.headers.get("Origin") != "http://" + self.server.expected_host or not secrets.compare_digest(self.headers.get("X-Fusion-Token", ""), self.server.token):
+            return self.error(403, "Only the local editor may render")
+        if self.path != "/api/render":
+            return self.error(404, "Not found")
+        if self.headers.get_content_type() != "application/json":
+            return self.error(415, "Expected JSON")
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            if not 0 < n <= MAX_BODY:
+                return self.error(413, "Scene exceeds size limit")
+            doc = json.loads(self.rfile.read(n))
+            validate_scene(doc)
+        except (ValueError, TypeError, RecursionError):
+            return self.error(400, "Invalid scene or preview limits exceeded")
+        if not BUSY.acquire(blocking=False):
+            return self.error(429, "Another render is active")
+        try:
+            video = render_mp4(doc, self.server.renderer)
+            self.send_data(200, video, "video/mp4")
+        except subprocess.TimeoutExpired:
+            self.error(504, "Render exceeded time limit; reduce samples or frames")
+        except (ValueError, OSError, subprocess.CalledProcessError):
+            self.error(422, "Native render failed; verify scene settings")
+        finally:
+            BUSY.release()
+
+def make_server(renderer, port=8000):
+    renderer = Path(renderer).resolve(strict=True)
+    if not renderer.is_file() or not os.access(renderer, os.X_OK):
+        raise ValueError("Native renderer is not executable")
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.renderer = renderer
+    server.expected_host = f"127.0.0.1:{server.server_port}"
+    server.token = secrets.token_urlsafe(32)
+    return server
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("--renderer", default="build/FusionDocumentRender")
+    p.add_argument("--port", type=int, default=8000)
+    args = p.parse_args()
+    with make_server(args.renderer, args.port) as server:
+        print("Fusion3D editor: http://" + server.expected_host, flush=True)
+        server.serve_forever()
