@@ -4,13 +4,39 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 namespace fusion3d {
+struct JointLimit {
+ bool enabled=false;
+ glm::vec3 minimum{-3.14159265f},maximum{3.14159265f};
+ glm::quat reference{1,0,0,0};
+};
 struct Joint {
  int parent=-1;
  glm::vec3 translation{0};
  glm::quat rotation{1,0,0,0};
  glm::vec3 scale{1};
  glm::mat4 inverseBind{1};
+ JointLimit limit;
 };
+inline void constrainJoint(Joint& j){
+ if(!j.limit.enabled)return;
+ auto lo=j.limit.minimum,hi=j.limit.maximum;
+ for(int i=0;i<3;i++)if(!std::isfinite(lo[i])||!std::isfinite(hi[i])||lo[i]>hi[i]||lo[i]<-3.141593f||hi[i]>3.141593f)throw std::invalid_argument("Invalid joint limits");
+ auto relative=glm::normalize(glm::inverse(j.limit.reference)*j.rotation);
+ auto angles=glm::eulerAngles(relative);
+ j.rotation=glm::normalize(j.limit.reference*glm::quat(glm::clamp(angles,lo,hi)));
+}
+inline void blendPose(std::vector<Joint>& base,const std::vector<Joint>& layer,float weight,const std::vector<float>& mask={}){
+ if(base.size()!=layer.size()||(!mask.empty()&&mask.size()!=base.size())||!std::isfinite(weight)||weight<0||weight>1)throw std::invalid_argument("Invalid pose blend");
+ for(size_t i=0;i<base.size();i++){
+  if(base[i].parent!=layer[i].parent)throw std::invalid_argument("Pose hierarchy mismatch");
+  float m=mask.empty()?1.f:mask[i];if(!std::isfinite(m)||m<0||m>1)throw std::invalid_argument("Invalid blend mask");
+  float w=weight*m;
+  base[i].translation=glm::mix(base[i].translation,layer[i].translation,w);
+  base[i].scale=glm::mix(base[i].scale,layer[i].scale,w);
+  base[i].rotation=glm::normalize(glm::slerp(base[i].rotation,layer[i].rotation,w));
+  constrainJoint(base[i]);
+ }
+}
 inline std::vector<glm::mat4> jointMatrices(const std::vector<Joint>& joints){
  std::vector<glm::mat4> world,skin;world.reserve(joints.size());skin.reserve(joints.size());
  for(size_t i=0;i<joints.size();i++){
@@ -44,6 +70,7 @@ inline float solveIK(std::vector<Joint>& joints,size_t tip,size_t root,glm::vec3
    else if(cosine<.999999f){auto axis=glm::cross(a,b);delta=glm::normalize(glm::quat(1+cosine,axis.x,axis.y,axis.z));}
    glm::quat parent(1,0,0,0);if(joints[j].parent>=0)parent=glm::normalize(glm::quat_cast(world[joints[j].parent]));
    joints[j].rotation=glm::normalize(glm::inverse(parent)*delta*parent*joints[j].rotation);
+   constrainJoint(joints[j]);
   }
  }
  return glm::length(position(poseMatrices(joints)[tip])-target);
