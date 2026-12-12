@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {editTrackKey,SceneHistory,clone,sample,setTrack,defaultScene,validate,hexLinear,linearHex,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
+import {addCameraShot,splitCameraShot,editTrackKey,SceneHistory,clone,sample,setTrack,defaultScene,validate,hexLinear,linearHex,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
 const scene=validate(defaultScene());assert.equal(scene.objects.length,2);
 let track=setTrack([0,0,0],2,[2,4,6],true,[0,0,0]);assert.deepEqual(sample(track,1,[0,0,0]),[1,2,3]);
 track=setTrack(track,2,[4,4,4],true,[0,0,0]);assert.equal(track.keys.length,2);assert.deepEqual(sample(track,1,[0,0,0]),[2,2,2]);
@@ -66,3 +66,15 @@ assert.deepEqual(editTrackKey(kf,1,"remove").keys.map(k=>k.time),[0,2]);
 assert.deepEqual(editTrackKey({keys:[{time:0,value:[1,2,3]}]},0,"remove"),[1,2,3]);
 assert.throws(()=>editTrackKey(kf,9,"remove"));
 console.log("Keyframe retiming, collision rejection, interpolation and deletion verified");
+
+const shotCamera={position:[0,1,-5],target:[0,0,0],fov:45};
+const shots=addCameraShot([],0,2,shotCamera);
+assert.deepEqual(addCameraShot(shots,2,3,shotCamera).map(s=>s.start),[0,2]);
+assert.throws(()=>addCameraShot(shots,1,3,shotCamera));
+assert.throws(()=>addCameraShot(shots,-1,0,shotCamera));
+const split=splitCameraShot(shots,0,1);
+assert.deepEqual(split.map(s=>[s.start,s.end]),[[0,1],[1,2]]);
+assert.equal(shots[0].end,2);split[1].camera.position[0]=99;assert.equal(split[0].camera.position[0],0);
+assert.throws(()=>splitCameraShot(shots,0,2));
+assert.throws(()=>splitCameraShot([{start:0,end:2,camera:{position:{keys:[{time:0,value:[0,1,-5]}]}}}],0,1));
+console.log("Non-overlapping shot insertion and static camera split verified");
