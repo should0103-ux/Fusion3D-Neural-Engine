@@ -22,6 +22,7 @@ def main():
     p.add_argument("source");p.add_argument("output")
     p.add_argument("--frames",type=int,default=16)
     p.add_argument("--samples",type=int,default=12)
+    p.add_argument("--cinematic",action="store_true",help="Animate camera dolly, focal length and optical focus")
     a=p.parse_args(sys.argv[sys.argv.index("--")+1:])
     source=Path(a.source).resolve(strict=True);out=Path(a.output).resolve()
     if source.suffix.lower()!=".glb" or source.stat().st_size>128*1024*1024 or out.exists():raise ValueError("Expected bounded local GLB and new output directory")
@@ -68,6 +69,23 @@ def main():
     scene.timeline_markers.new("Wide",frame=1).camera=cam1
     scene.timeline_markers.new("Three-quarter",frame=split).camera=cam2
     scene.camera=cam1
+    if a.cinematic:
+        for camera,begin,end,shift in ((cam1,1,split-1,(.16,.28,.04)),(cam2,split,a.frames,(-.18,.20,.06))):
+            base=camera.location.copy();lens=camera.data.lens
+            camera.data.dof.use_dof=True
+            camera.data.dof.aperture_fstop=4.0
+            for frame,factor in ((begin,0),(end,1)):
+                camera.location=base+Vector(shift)*height*factor
+                aim(camera,target)
+                camera.data.lens=lens*(1+.12*factor)
+                camera.data.dof.focus_distance=(target-camera.location).length
+                for prop in ("location","rotation_euler"):camera.keyframe_insert(data_path=prop,frame=frame)
+                for prop in ("lens","dof.focus_distance"):camera.data.keyframe_insert(data_path=prop,frame=frame)
+    def camera_state(frame):
+        scene.frame_set(frame)
+        c=scene.camera
+        return {"frame":frame,"camera":c.name,"location":list(c.matrix_world.translation),"lens":c.data.lens,"focus_distance":c.data.dof.focus_distance,"dof":c.data.dof.use_dof}
+    states=[camera_state(i) for i in (1,split-1,split,a.frames)]
     def pose(frame):
         scene.frame_set(frame)
         return [float(x) for o in rigs for b in o.pose.bones for row in b.matrix for x in row]
@@ -93,6 +111,7 @@ def main():
             "armature_count":len(rigs),"bone_count":sum(len(o.data.bones) for o in rigs),"action_count":len(bpy.data.actions),
             "material_count":len(bpy.data.materials),"packed_images":sum(bool(i.packed_file) for i in bpy.data.images),
             "frame_count":a.frames,"fps":24,"shot_cut":split,"bone_motion_max":motion,
+            "cinematic_camera_motion":a.cinematic,"camera_states":states,
             "source_asset_based":True,"human_generated_from_prompt":False,"visual_quality_human_reviewed":False}
     (out/"report.json").write_text(json.dumps(report,indent=2))
 if __name__=="__main__":main()
