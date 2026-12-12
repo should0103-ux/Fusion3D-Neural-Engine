@@ -202,3 +202,4 @@ jobs:
           /usr/bin/python3 scripts/stereo_surface_test.py
           python3 scripts/reference_timing_test.py
           python3 scripts/fusion_render_test.py
+          /usr/bin/python3 scripts/neural_depth_test.py

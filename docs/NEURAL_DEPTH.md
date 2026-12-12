@@ -1,0 +1,7 @@
+# Pretrained monocular depth reconstruction
+
+The optional adapter uses the Apache-2.0 Depth Anything V2 Small Transformers checkpoint from https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf (revision 5426e4f). It runs the actual neural network through PyTorch with safetensors and no remote custom code. The separate neural-depth workflow installs pinned CPU dependencies and downloads the public model checkpoint; it is not part of every engine build. It runs inference on an original synthetic still and a changed input, validates nonconstant finite predictions, and exports an editable textured surface project.
+
+Relative inverse-depth values are mapped to user-selected arbitrary near/far proxy distances, then triangulated using the existing depth-grid mesher. Focal length defaults to an assumption. The original raw depth array and texture are preserved. This is single-view 2.5D geometry, not metric depth or hidden-side reconstruction; novel viewpoints reveal missing geometry. It is not a substitute for TripoSR or character generation. CPU runtime and output quality need actual workflow verification. Use authorized images only.
+
+Run python scripts/neural_depth.py input.png output --device cpu after installing the workflow dependencies. Use --model local-directory --local-only to load existing compatible model files without a download. Render the resulting scene.json with scripts/fusion_render.py. Unit tests use synthetic depth values and do not count as real inference.
