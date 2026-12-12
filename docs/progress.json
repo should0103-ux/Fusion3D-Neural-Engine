@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "d23e9ae4dc61dac7cbca26304fe39fafa5f729a8",
+  "as_of_commit": "14ebdda765560d2f7616ece0b505669ded3381f9",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -97,7 +97,7 @@
       "id": "G16",
       "title": "Persistent world and character continuity",
       "score": 0,
-      "evidence": "No verified persistent cross-project world/identity memory system"
+      "evidence": "Content-addressed persistent native world library and pinned multi-shot reuse implemented; verification pending. Automatic semantic identity management remains open."
     },
     {
       "id": "G17",
@@ -140,5 +140,8 @@
     48955098219,
     48990243178
   ],
-  "pending_runs": []
+  "pending_runs": [
+    48990851688,
+    48990851737
+  ]
 }

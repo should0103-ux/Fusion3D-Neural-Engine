@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 from production_audio import narration_clip,sample_boundary
 from production import assemble,hash_file
 from production_captions import write_captions,caption_text,milliseconds
+from world_registry import publish,verify
 
 def main():
     source,output,build=map(Path,sys.argv[1:])
@@ -201,4 +202,21 @@ def main():
             except ValueError:pass
             else:raise AssertionError("Invalid or external GLB accepted")
     print("Native rig/hair preservation, OBJ/PNG and embedded GLB clip production verified")
+    # A pinned persistent world is reusable even in a different production invocation.
+    native=source.parents[1]/"scenes/integrated-cinematic.json"
+    registry=output.parent/"world-library"
+    version=publish(registry,"studio-world",native)
+    ref={"name":"studio-world","version":version}
+    world_output=output.parent/"world-production"
+    world_shots=[{"frames":4,"worldScene":ref},{"frames":4,"worldScene":ref,
+                 "cameraOverride":{"position":[3,2,-6],"target":[0,0,0],"fov":40}}]
+    # Explicit camera override replaces the stored camera schedule without changing object data.
+    folder,manifest=verify(registry,"studio-world",version)
+    assemble(world_shots,world_output,build,width=96,height=96,fps=24,samples=4,workers=2,world_registry=registry)
+    r=json.loads((world_output/"production-report.json").read_text())
+    assert r["total_frames"]==8 and all(s["native_source"]["world"]==ref for s in r["shots"])
+    a,b=[json.loads((world_output/s["scene"]).read_text()) for s in r["shots"]]
+    assert a["objects"]==b["objects"] and a["camera"]!=b["camera"]
+    verify(registry,"studio-world",version)
+    print("Persistent pinned world reused across shots with exact geometry and rig identity")
 if __name__=="__main__":main()

@@ -25,7 +25,7 @@ Baseline at cdce959222c040678d4df35b0b8b41e576b0494e: **17/40 points (42.5% trac
 | G13 | Text-to-scene and storyboard generation | 1 | Bounded local model protocol and editable multi-shot compilation; real model and detailed planning benchmarks remain |
 | G14 | AI video generation and 3D-consistent refinement | 1 | Wan VACE adapter, native masks and synthetic merge; no actual GPU diffusion or consistent geometry generation verification |
 | G15 | Reference video analysis and editable reconstruction | 1 | Cut, optical flow, calibrated camera/SfM/stereo tests; arbitrary real footage reconstruction and fidelity remain |
-| G16 | Persistent world and character continuity | 0 | No verified persistent cross-project world/identity memory system |
+| G16 | Persistent world and character continuity | 0 | Content-addressed persistent native world library and pinned multi-shot reuse implemented; verification pending. Automatic semantic identity management remains open. |
 | G17 | Professional unified editor | 1 | Local browser editor prototype; complete Blender/Unreal-class UI, undo, keyframes, scene tools and device workflow remain |
 | G18 | Direct Blender and licensed Unreal integration | 0 | Official Blender application USD import/editable blend/render workflow implemented; execution pending. Direct Unreal runtime remains unverified. |
 | G19 | Editable multi-shot audio/video delivery | 2 | Actual editable native/GLB packages, concurrent CPU render, narration, MP4 and Hindi/English subtitle tests verified (48990243178) |

@@ -212,6 +212,8 @@ jobs:
             build/narrated-production/
             build/native-production/
             build/glb-production/
+            build/world-production/
+            build/world-library/
           if-no-files-found: error
           retention-days: 7
 
@@ -247,6 +249,7 @@ jobs:
           node --check editor/editor.mjs
           node editor/scene.test.mjs
           python3 editor/ai_scene_test.py
+          python3 scripts/world_registry_test.py
           python3 scripts/dialogue_test.py
           python3 scripts/face_capture_test.py
           python3 scripts/neural_asset_test.py

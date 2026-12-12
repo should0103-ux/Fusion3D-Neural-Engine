@@ -11,6 +11,7 @@ import time
 from fusion_render import ROOT, export_project, integer
 from production_audio import narration_clip, concatenate, sample_boundary, RATE
 from production_assets import snapshot
+from world_registry import materialize as materialize_world
 from production_captions import caption_text,write_captions
 sys.path.insert(0,str(ROOT/"editor"))
 from ai_scene import compile_plan, generate_scene
@@ -19,7 +20,7 @@ def hash_file(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source", cycles=None,
-             width=320,height=240,fps=24,samples=8,model_endpoint=None,model_name="local",narration_voice="en-us",narration_rate=160,workers=1,scene_root=None):
+             width=320,height=240,fps=24,samples=8,model_endpoint=None,model_name="local",narration_voice="en-us",narration_rate=160,workers=1,scene_root=None,world_registry=None):
     if type(workers) is not int or not 1<=workers<=4:raise ValueError("Workers must be 1–4")
     if workers>1 and backend!="cpu":raise ValueError("Parallel shot rendering currently supports CPU only; use one worker for GPU/Cycles")
     output=Path(output).resolve()
@@ -39,14 +40,23 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
             caption_text(shot)
             frames=integer(shot,"frames",1,240)
             if total+frames>2400:raise ValueError("Storyboard exceeds frame budget")
-            if sum(k in shot for k in ("plan","prompt","nativeScene"))!=1:raise ValueError("Use exactly one plan, prompt or nativeScene")
+            if sum(k in shot for k in ("plan","prompt","nativeScene","worldScene"))!=1:raise ValueError("Use exactly one plan, prompt, nativeScene or worldScene")
             folder=project/f"shot-{i:03d}";folder.mkdir()
             native=None
             if "plan" in shot:
                 scene=compile_plan(shot["plan"]);origin="authored_plan"
-            elif "nativeScene" in shot:
-                if scene_root is None:raise ValueError("Native scene root required")
-                scene,native=snapshot(shot["nativeScene"],scene_root,folder);origin="native_scene"
+            elif "nativeScene" in shot or "worldScene" in shot:
+                if "worldScene" in shot:
+                    if world_registry is None:raise ValueError("World registry required")
+                    scene,native=materialize_world(world_registry,shot["worldScene"],folder);origin="world_scene"
+                    if "cameraOverride" in shot:
+                        if not isinstance(shot["cameraOverride"],dict):raise ValueError("Expected native camera object")
+                        scene["camera"]=shot["cameraOverride"]
+                        scene.pop("shots",None)
+                        native["camera_override"]=True
+                else:
+                    if scene_root is None:raise ValueError("Native scene root required")
+                    scene,native=snapshot(shot["nativeScene"],scene_root,folder);origin="native_scene"
                 if integer(scene["render"],"fps",1,120)!=fps:raise ValueError("Native scene FPS must match production FPS")
                 if frames>integer(scene["render"],"frames",1,10000):raise ValueError("Shot exceeds native timeline")
                 if scene["render"].get("temporalSteps",1)>samples:raise ValueError("Production samples must cover native temporal steps")
@@ -162,7 +172,8 @@ if __name__=="__main__":
     p.add_argument("--model-endpoint");p.add_argument("--model-name",default="local")
     p.add_argument("--narration-voice",default="en-us");p.add_argument("--narration-rate",type=int,default=160)
     p.add_argument("--workers",type=int,default=1,help="Independent CPU shot renders, 1–4")
+    p.add_argument("--world-registry",help="Local content-addressed scene library")
     a=p.parse_args()
     source=Path(a.storyboard)
     if source.stat().st_size>1024*1024:raise ValueError("Storyboard too large")
-    print(assemble(json.loads(source.read_text()),a.output,a.build,a.backend,a.quality,a.cycles,a.width,a.height,a.fps,a.samples,a.model_endpoint,a.model_name,a.narration_voice,a.narration_rate,a.workers,source.resolve().parent))
+    print(assemble(json.loads(source.read_text()),a.output,a.build,a.backend,a.quality,a.cycles,a.width,a.height,a.fps,a.samples,a.model_endpoint,a.model_name,a.narration_voice,a.narration_rate,a.workers,source.resolve().parent,a.world_registry))
