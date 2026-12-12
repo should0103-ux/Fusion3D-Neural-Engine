@@ -44,13 +44,14 @@ def apply_cues(scene, object_name, cue_data, mapping, offset=0, fade=.04):
     for a,b,name in segments:
         d=min(fade,(b-a)/2)
         for key,values in tracks.items():
-            for t,w in [(a,0),(a+d,float(key==name)),(b-d,float(key==name)),(b,0)]:
+            knots=[(a,float(key==name)),(b,0)] if fade==0 else [(a,0),(a+d,float(key==name)),(b-d,float(key==name)),(b,0)]
+            for t,w in knots:
                 values[round(offset+t,7)]=w
     if offset>0:
         for values in tracks.values():values[0.]=0.
     for m in morphs:
         if m.get("name") in tracks:
-            m["weight"]={"keys":[{"time":t,"value":v,"interpolation":"smooth"} for t,v in sorted(tracks[m["name"]].items())]}
+            m["weight"]={"keys":[{"time":t,"value":v,"interpolation":"step" if fade==0 else "smooth"} for t,v in sorted(tracks[m["name"]].items())]}
     return doc
 
 def analyze_audio(executable,audio,recognizer,transcript=None):

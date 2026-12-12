@@ -10,6 +10,12 @@ class DialogueTest(unittest.TestCase):
         self.assertEqual(m[2]["weight"],.5)
         self.assertEqual(scene["objects"][0]["morphs"][0]["weight"],0)
         self.assertEqual(m[0]["weight"]["keys"][-1]["value"],0)
+    def test_step(self):
+        scene={"objects":[{"name":"Face","morphs":[{"name":"open","weight":0}]}]}
+        cues={"mouthCues":[{"start":0,"end":.5,"value":"D"},{"start":.5,"end":1,"value":"X"}]}
+        keys=apply_cues(scene,"Face",cues,{"D":"open"},fade=0)["objects"][0]["morphs"][0]["weight"]["keys"]
+        self.assertEqual(keys[0],{"time":0.,"value":1.,"interpolation":"step"})
+        self.assertEqual(keys[1]["value"],0.)
     def test_invalid(self):
         scene={"objects":[{"name":"Face","morphs":[{"name":"open"}]}]}
         with self.assertRaises(ValueError):apply_cues(scene,"Face",{"mouthCues":[{"start":1,"end":0,"value":"D"}]},{"D":"open"})

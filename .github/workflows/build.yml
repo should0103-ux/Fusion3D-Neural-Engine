@@ -78,10 +78,14 @@ jobs:
         run: |
           ffmpeg -hide_banner -loglevel error -framerate 24 -i build/attached-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-attached-motion.mp4
           ffmpeg -v error -i fusion-attached-motion.mp4 -f null -
+      - name: Render editable mouth cue animation
+        run: |
+          python3 scripts/dialogue_fixture.py build/FusionDocumentRender build/dialogue
+          cp build/dialogue/mouth-motion.mp4 fusion-mouth-motion.mp4
       - name: Verify dialogue audio mux
         run: |
           ffmpeg -hide_banner -loglevel error -f lavfi -i sine=frequency=440:duration=1 -c:a pcm_s16le test-dialogue.wav
-          python3 scripts/mux-dialogue.py fusion-attached-motion.mp4 test-dialogue.wav fusion-dialogue-mux.mp4
+          python3 scripts/mux-dialogue.py fusion-mouth-motion.mp4 test-dialogue.wav fusion-dialogue-mux.mp4
           ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 fusion-dialogue-mux.mp4 | grep -x aac
           ffmpeg -v error -i fusion-dialogue-mux.mp4 -f null -
       - uses: actions/upload-artifact@v4
@@ -107,5 +111,7 @@ jobs:
             fusion-scattering.png
             fusion-hair.mp4
             fusion-attached-motion.mp4
+            fusion-mouth-motion.mp4
+            fusion-dialogue-mux.mp4
           retention-days: 7
           if-no-files-found: error
