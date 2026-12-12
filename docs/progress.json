@@ -1,13 +1,13 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "5c8abf47ce7980c07046e55f19c65b2cd9538e55",
+  "as_of_commit": "b2e38a5a3581288b04d580a1912ce332b2a8c986",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
       "id": "G01",
       "title": "Native engine and resource management",
       "score": 1,
-      "evidence": "Native engine and CPU acceleration verified; storage availability preflight and streamed source/video/asset hashes added with independent tests; CI 49009048136 pending. Estimate is not a hard disk quota or production memory benchmark."
+      "evidence": "Storage preflight and streaming hash engine CI 49009048136 fully passed; estimate is not a hard quota or production memory benchmark."
     },
     {
       "id": "G02",
@@ -19,13 +19,13 @@
       "id": "G03",
       "title": "3D asset interchange",
       "score": 1,
-      "evidence": "Native weighted/rotated/automatic rig and combined morph+skin parity passed in individual steps of 49008427729. USD base texture connected/packed but render-color acceptance failed in same run. Textured optical-unit normalization and emission diagnostic stats added, retry 49008935227 pending."
+      "evidence": "Native rig and morph parity verified; texture retry 49008935227 failed with uniform background even in isolated emission render. Added center-ray, mesh visibility and static frame-zero diagnostics; new CI pending."
     },
     {
       "id": "G04",
       "title": "PBR textures and materials",
       "score": 1,
-      "evidence": "Native color/metal/roughness/normal maps verified. USD base texture still rendered grayscale despite valid UVs and packed image. Optical normalization and emission color diagnostics queued; strict color test unchanged."
+      "evidence": "Native PBR maps verified. USD texture retry 49008935227 failed: isolated emission render full-image RGB stddev approximately 0.5; optical normalization did not solve it. New visibility and ray diagnostics pending."
     },
     {
       "id": "G05",
@@ -49,7 +49,7 @@
       "id": "G08",
       "title": "Facial expression and speech animation",
       "score": 1,
-      "evidence": "MediaPipe/Rhubarb/Piper, browser morph edits and actual combined Blender shape-key/skin transfer verified. Realistic facial rigs and speech accuracy remain open."
+      "evidence": "Actual neural narration regression 49009048153 passed; prior face and shape-key tests passed. Realistic facial rigs and speech accuracy remain open."
     },
     {
       "id": "G09",
@@ -79,7 +79,7 @@
       "id": "G13",
       "title": "Text-to-scene and storyboard generation",
       "score": 1,
-      "evidence": "Actual pinned Qwen2.5 single-prompt and two-prompt editable native video CI passed 48998059445 and 48998487623; complex narrative planning and realistic assets remain open."
+      "evidence": "Actual pretrained planner regression 49009048001 passed; complex narrative and realistic asset selection remain open."
     },
     {
       "id": "G14",
@@ -103,19 +103,19 @@
       "id": "G17",
       "title": "Professional unified editor",
       "score": 1,
-      "evidence": "Actual Chromium editor including morph weights verified. Added preview mesh-index, morph/rig work budgets and weight/hierarchy validation, new tests pending 49008908543/49008908607. Full professional modeling/rig tools and physical device acceptance remain."
+      "evidence": "Actual Chromium editor 49008908543 and engine 49008908607 passed after preview deformation validation. Professional modeling and physical device acceptance remain."
     },
     {
       "id": "G18",
       "title": "Direct Blender and licensed Unreal integration",
       "score": 1,
-      "evidence": "Actual Blender native skeleton, rotated bind, automatic weights and combined morph/skin parity passed. Generated MPFB character production passed 49008553486. USD texture color regression unresolved; licensed Unreal runtime remains unverified."
+      "evidence": "Native skeleton, morph/skin parity and generated character production verified; USD texture retry 49008935227 failed; licensed Unreal runtime remains unverified."
     },
     {
       "id": "G19",
       "title": "Editable multi-shot audio/video delivery",
       "score": 2,
-      "evidence": "Native editable multi-shot audio/video acceptance passed 48990243178. Actual 72-frame Blender character studio with shot-timed narration/captions, unchanged decoded frames and source integrity passed 49003710804."
+      "evidence": "Existing editable delivery acceptance retained; added full decoded SRT cue sequence, exact text and timing verification within 1 ms to both production paths, regression tests committed; new CI pending."
     },
     {
       "id": "G20",
@@ -189,16 +189,21 @@
     49006952922,
     49008427647,
     49008553486,
-    49008553565
-  ],
-  "pending_runs": [
+    49008553565,
     49008908607,
     49008908543,
-    49008935227,
     49008935142,
     49009048136,
     49009048153,
     49009048001
+  ],
+  "pending_runs": [
+    49016503641,
+    49016503598,
+    49016536380,
+    49016536416,
+    49016536394,
+    49016559168
   ],
   "failed_runs": [
     48992379379,
@@ -209,6 +214,7 @@
     49005684868,
     49006608095,
     49006952934,
-    49008427729
+    49008427729,
+    49008935227
   ]
 }
