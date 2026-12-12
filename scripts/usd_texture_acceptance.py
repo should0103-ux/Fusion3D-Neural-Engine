@@ -35,6 +35,10 @@ def verify(usd,out):
     assert image.size==(192,128)
     left=ImageStat.Stat(image.crop((65,52,82,76))).mean;right=ImageStat.Stat(image.crop((110,52,127,76))).mean
     print("Rendered texture region colors:",left,right,flush=True)
+    diagnostic=out/"texture-emission-diagnostic.png"
+    if diagnostic.is_file():
+        d=Image.open(diagnostic).convert("RGB")
+        print("Emission diagnostic region colors:",ImageStat.Stat(d.crop((65,52,82,76))).mean,ImageStat.Stat(d.crop((110,52,127,76))).mean,"full stddev",ImageStat.Stat(d).stddev,flush=True)
     assert (left[0]-left[2])*(right[0]-right[2])<0 and min(abs(left[0]-left[2]),abs(right[0]-right[2]))>15
     print("Persistent USD PNG texture, editable Blender UV nodes, packed image and render verified")
 
