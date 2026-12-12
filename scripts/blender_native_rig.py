@@ -1,5 +1,5 @@
 """Restricted native weighted inline rig -> editable Blender armature, not baked mesh.
-Supports translation-only bind joints, quaternion and translation tracks, explicit
+Supports unit-scale bind joints, bind quaternions and quaternion/translation tracks, explicit
 normalized weights; rejects unsupported deformation instead of silently dropping it.
 Run in Blender with -- SCENE NATIVE_XML_DIR OUTPUT.
 """
@@ -26,12 +26,16 @@ def sample(value,t,kind):
     if isinstance(value,list):return convert(value)
     if set(value)!={"keys"}:raise ValueError("Unsupported track")
     keys=value["keys"]
-    if not keys or any(not math.isfinite(k["time"]) or k.get("interpolation","linear") not in ("linear","smooth","step") for k in keys) or any(a["time"]>=b["time"] for a,b in zip(keys,keys[1:])):raise ValueError("Invalid track")
+    if not keys or any(not math.isfinite(k["time"]) or k.get("interpolation","linear") not in (("linear","smooth","step","cubic") if kind=="vector" else ("linear","smooth","step")) for k in keys) or any(a["time"]>=b["time"] for a,b in zip(keys,keys[1:])):raise ValueError("Invalid track")
     if t<=keys[0]["time"]:return convert(keys[0]["value"])
     for a,b in zip(keys,keys[1:]):
         if t<=b["time"]:
             u=(t-a["time"])/(b["time"]-a["time"])
             mode=a.get("interpolation","linear")
+            if mode=="cubic":
+                dt=b["time"]-a["time"];p,q=convert(a["value"]),convert(b["value"])
+                m=vector(a.get("outTangent",[0,0,0]));n=vector(b.get("inTangent",[0,0,0]))
+                return (2*u**3-3*u**2+1)*p+(u**3-2*u**2+u)*dt*m+(-2*u**3+3*u**2)*q+(u**3-u**2)*dt*n
             if mode=="step":u=1 if u>=1 else 0
             if mode=="smooth":u=u*u*(3-2*u)
             p,q=convert(a["value"]),convert(b["value"])
@@ -47,13 +51,15 @@ def build(doc):
     joints=rig["joints"];weights=rig["weights"];vertices=ob["vertices"];faces=ob["faces"]
     if not 1<=len(joints)<=128 or len(vertices)!=len(weights) or not 3<=len(vertices)<=100000:raise ValueError("Invalid rig size")
     if any(len(f)!=3 or any(type(i) is not int or not 0<=i<len(vertices) for i in f) for f in faces):raise ValueError("Invalid triangle")
-    positions=[];binds=[];names=[]
+    rest=[];binds=[];bind_rots=[];names=[]
     for i,j in enumerate(joints):
-        if set(j)-{"name","parent","bindTranslation","translation","quaternion"}:raise ValueError("Unsupported joint fields")
+        if set(j)-{"name","parent","bindTranslation","bindQuaternion","translation","quaternion"}:raise ValueError("Unsupported joint fields")
         parent=j.get("parent",-1)
         if type(parent) is not int or not -1<=parent<i:raise ValueError("Invalid joint hierarchy")
         bind=vector(j.get("bindTranslation",[0,0,0]));binds.append(bind)
-        positions.append(C@bind+(positions[parent] if parent>=0 else Vector((0,0,0))))
+        bind_rot=quat(j.get("bindQuaternion",[1,0,0,0]));bind_rots.append(bind_rot)
+        local=Matrix.Translation(C@bind) @ (C@bind_rot.to_matrix()@C.transposed()).to_4x4()
+        rest.append((rest[parent]@local) if parent>=0 else local)
         names.append(j.get("name",f"Joint_{i:03d}"))
     if any(not isinstance(n,str) or not n or len(n)>50 for n in names) or len(set(names))!=len(names):raise ValueError("Invalid joint names")
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -63,13 +69,14 @@ def build(doc):
     arm=bpy.data.armatures.new("Fusion armature");arm_obj=bpy.data.objects.new("Fusion armature",arm);scene.collection.objects.link(arm_obj)
     bpy.context.view_layer.objects.active=arm_obj;arm_obj.select_set(True)
     bpy.ops.object.mode_set(mode="EDIT")
-    for i,(j,name,head) in enumerate(zip(joints,names,positions)):
-        bone=arm.edit_bones.new(name);bone.head=head;bone.tail=head+Vector((0,.2,0));bone.roll=0
+    for i,(j,name,matrix) in enumerate(zip(joints,names,rest)):
+        bone=arm.edit_bones.new(name);bone.head=matrix.translation;bone.tail=matrix.translation+matrix.to_3x3()@Vector((0,.2,0))
+        bone.align_roll(matrix.to_3x3()@Vector((0,0,1)))
         parent=j.get("parent",-1)
         if parent>=0:bone.parent=arm.edit_bones[names[parent]];bone.use_connect=False
     bpy.ops.object.mode_set(mode="OBJECT")
     for i,name in enumerate(names):
-        expected=Matrix.Translation(positions[i]);actual=arm.bones[name].matrix_local
+        expected=rest[i];actual=arm.bones[name].matrix_local
         if max(abs(a-b) for row,other in zip(expected,actual) for a,b in zip(row,other))>1e-5:raise RuntimeError("Unexpected bone basis")
     groups=[obj.vertex_groups.new(name=n) for n in names]
     for index,w in enumerate(weights):
@@ -86,12 +93,14 @@ def build(doc):
     fps=doc["render"]["fps"];count=doc["render"]["frames"]
     if type(fps) is not int or not 1<=fps<=60 or type(count) is not int or not 2<=count<=120:raise ValueError("Invalid timeline")
     scene.render.fps=fps;scene.frame_start=1;scene.frame_end=count
+    speed=doc["render"].get("motionSpeed",1)
+    if type(speed) not in (int,float) or not math.isfinite(speed) or not 0<=speed<=10:raise ValueError("Invalid motion speed")
     for i in range(count):
-        frame=i+1;t=i/fps
-        for j,name,bind in zip(joints,names,binds):
+        frame=i+1;t=i/fps*speed
+        for j,name,bind,bind_rot in zip(joints,names,binds,bind_rots):
             bone=arm_obj.pose.bones[name];bone.rotation_mode="QUATERNION"
-            bone.location=C@(sample(j.get("translation",list(bind)),t,"vector")-bind)
-            rot=sample(j.get("quaternion",[1,0,0,0]),t,"quaternion").to_matrix()
+            bone.location=C@(bind_rot.inverted()@(sample(j.get("translation",list(bind)),t,"vector")-bind))
+            rot=(bind_rot.inverted()@sample(j.get("quaternion",list(bind_rot)),t,"quaternion")).to_matrix()
             bone.rotation_quaternion=(C@rot@C.transposed()).to_quaternion()
             bone.keyframe_insert(data_path="location",frame=frame)
             bone.keyframe_insert(data_path="rotation_quaternion",frame=frame)
