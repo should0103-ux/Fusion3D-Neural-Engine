@@ -154,3 +154,8 @@ if(TARGET assimp::assimp)
   add_test(NAME ImportedSkeletalClip COMMAND AnimatedAssetTest ${CMAKE_SOURCE_DIR}/assets/scenes/skinned-test.gltf)
   add_test(NAME ImportedRigVideo COMMAND FusionDocumentRender ${CMAKE_SOURCE_DIR}/assets/scenes/imported-rig-motion.json imported-rig-frames)
 endif()
+
+add_executable(ShotTest tests/shot_test.cpp)
+target_include_directories(ShotTest PRIVATE include)
+target_link_libraries(ShotTest PRIVATE PNG::PNG glm::glm Threads::Threads nlohmann_json::nlohmann_json)
+add_test(NAME CameraCutsAndInterpolation COMMAND ShotTest)
