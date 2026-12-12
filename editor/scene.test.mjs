@@ -76,5 +76,22 @@ const split=splitCameraShot(shots,0,1);
 assert.deepEqual(split.map(s=>[s.start,s.end]),[[0,1],[1,2]]);
 assert.equal(shots[0].end,2);split[1].camera.position[0]=99;assert.equal(split[0].camera.position[0],0);
 assert.throws(()=>splitCameraShot(shots,0,2));
-assert.throws(()=>splitCameraShot([{start:0,end:2,camera:{position:{keys:[{time:0,value:[0,1,-5]}]}}}],0,1));
+
 console.log("Non-overlapping shot insertion and static camera split verified");
+
+const complexCamera={position:{keys:[{time:0,value:[0,1,-5],interpolation:"cubic",outTangent:[2,0,0]},{time:2,value:[2,1,-5],inTangent:[-.5,0,0]}]},target:{keys:[{time:0,value:[0,0,0],interpolation:"smooth"},{time:2,value:[1,0,0]}]},fov:{keys:[{time:0,value:45,interpolation:"step"},{time:1,value:50},{time:2,value:60}]},roll:{keys:[{time:0,value:0},{time:2,value:.1}]},trackOffset:{keys:[{time:0,value:[0,0,0]},{time:2,value:[0,1,0]}]}};
+const animated=[{start:.25,end:2.25,camera:complexCamera}];
+const after=splitCameraShot(animated,0,1.125);
+assert.equal(after[1].camera.position.keys[0].time,-.875);
+assert.deepEqual(after[1].camera.position.keys[0].outTangent,[2,0,0]);
+for(let i=0;i<200;i++){
+ const time=.25+i/100;
+ const beforeCam=activeCamera({shots:animated},time),afterCam=activeCamera({shots:after},time);
+ for(const name of Object.keys(complexCamera)){
+  const x=[sample(beforeCam.camera[name],beforeCam.time,0)].flat(),y=[sample(afterCam.camera[name],afterCam.time,0)].flat();
+  assert.ok(x.every((v,j)=>Math.abs(v-y[j])<1e-10),name+" at "+time);
+ }
+}
+assert.equal(animated[0].camera.position.keys[0].time,0);
+assert.throws(()=>splitCameraShot(Array.from({length:120},(_,i)=>({start:i,end:i+1,camera:shotCamera})),0,.5));
+console.log("Animated camera splitting preserves linear, smooth, step and cubic tracks across both shots");
