@@ -5,6 +5,7 @@
 #include "fusion3d/rig.hpp"
 #include "fusion3d/cloth.hpp"
 #include "fusion3d/hair.hpp"
+#include "fusion3d/mesh_edit.hpp"
 namespace fusion3d {
 using Json=nlohmann::json;
 inline float scalar(const Json& value){
@@ -177,6 +178,13 @@ inline EvaluatedRig evaluateRig(const Json& rig,float time){
 }
 inline Mesh documentDeform(const Mesh& base,const Json& obj,float time){
  Mesh mesh=base;
+ if(obj.contains("vertexEdits")){
+  validateMesh(mesh);
+  for(const auto& edit:obj.at("vertexEdits")){
+   auto i=edit.at("index").get<long long>();if(i<0||size_t(i)>=mesh.vertices.size())throw std::invalid_argument("Unknown vertex edit index");
+   mesh.vertices[size_t(i)]=plus(mesh.vertices[size_t(i)],animatedVector(edit.at("offset"),time));
+  }
+ }
  if(obj.contains("morphs")){
   std::vector<MorphTarget> targets;
   for(const auto& j:obj.at("morphs")){
@@ -215,6 +223,17 @@ inline Mesh documentDeform(const Mesh& base,const Json& obj,float time){
   std::vector<size_t> pins;
   for(const auto& i:c.at("pins")){auto p=i.get<long long>();if(p<0||size_t(p)>=mesh.vertices.size())throw std::invalid_argument("Invalid cloth anchor");pins.push_back(size_t(p));}
   mesh=sampleCloth(mesh,pins,settings,time);
+ }
+ if(obj.contains("modifiers")){
+  const auto& modifiers=obj.at("modifiers");
+  if(!modifiers.is_array()||modifiers.size()>8)throw std::invalid_argument("Mesh modifier stack limit");
+  for(const auto& modifier:modifiers){
+   auto type=modifier.at("type").get<std::string>();
+   if(type=="cleanup")mesh=cleanMesh(mesh,scalar(modifier.value("areaEpsilon",Json(1e-10))),modifier.value("weldExact",true));
+   else if(type=="smooth")mesh=smoothMesh(std::move(mesh),modifier.value("iterations",1),animatedScalar(modifier.value("strength",Json(.5)),time),modifier.value("preserveBoundary",true));
+   else if(type=="subdivide")mesh=subdivideMesh(std::move(mesh),modifier.value("levels",1));
+   else throw std::invalid_argument("Unknown mesh modifier");
+  }
  }
  return mesh;
 }

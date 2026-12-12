@@ -112,6 +112,11 @@ jobs:
           ffmpeg -hide_banner -loglevel error -i build/stereo-project/frames/frame00000.ppm -frames:v 1 fusion-stereo-surface.png
           cp build/stereo-project/surface.obj fusion-stereo-surface.obj
           cp build/stereo-project/texture.png fusion-stereo-texture.png
+      - name: Export animated editable mesh
+        run: |
+          build/FusionDocumentRender assets/scenes/mesh-edit.json build/mesh-edit-frames
+          ffmpeg -hide_banner -loglevel error -framerate 24 -i build/mesh-edit-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-mesh-edit.mp4
+          ffmpeg -v error -i fusion-mesh-edit.mp4 -f null -
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -144,5 +149,6 @@ jobs:
             fusion-stereo-surface.png
             fusion-stereo-surface.obj
             fusion-stereo-texture.png
+            fusion-mesh-edit.mp4
           retention-days: 7
           if-no-files-found: error

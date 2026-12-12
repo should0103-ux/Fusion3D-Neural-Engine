@@ -1,0 +1,130 @@
+{
+  "render": {
+    "width": 240,
+    "height": 180,
+    "fps": 24,
+    "frames": 24,
+    "samples": 8
+  },
+  "camera": {
+    "position": [
+      2,
+      1.5,
+      -4
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "fov": 38
+  },
+  "objects": [
+    {
+      "type": "mesh",
+      "name": "Editable surface",
+      "vertices": [
+        [
+          -1,
+          -1,
+          0
+        ],
+        [
+          1,
+          -1,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          -1,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          -0.8
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          4
+        ],
+        [
+          1,
+          2,
+          4
+        ],
+        [
+          2,
+          3,
+          4
+        ],
+        [
+          3,
+          0,
+          4
+        ]
+      ],
+      "vertexEdits": [
+        {
+          "index": 4,
+          "offset": {
+            "keys": [
+              {
+                "time": 0,
+                "value": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "time": 0.5,
+                "value": [
+                  0,
+                  0,
+                  -0.6
+                ]
+              },
+              {
+                "time": 1,
+                "value": [
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "modifiers": [
+        {
+          "type": "subdivide",
+          "levels": 2
+        },
+        {
+          "type": "smooth",
+          "iterations": 3,
+          "strength": 0.5
+        }
+      ],
+      "material": {
+        "albedo": [
+          0.15,
+          0.5,
+          0.7
+        ],
+        "smooth": true,
+        "roughness": 0.3
+      }
+    }
+  ]
+}
