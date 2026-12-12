@@ -1,0 +1,67 @@
+import {clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear} from "./scene.mjs";
+const el=id=>document.getElementById(id),canvas=el("preview"),ctx=canvas.getContext("2d");
+let scene=defaultScene(),selected=0,playing=false,start=0,handle=0;
+const time=()=>Number(el("time").value), duration=()=>Math.max(0,(scene.render.frames-1)/scene.render.fps);
+const sceneTime=()=>time()*(scene.render.motionSpeed??1),current=()=>scene.objects[selected];
+const message=t=>el("message").textContent=t;
+const sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const unit=a=>{let l=Math.hypot(...a);return l>1e-8?a.map(x=>x/l):[0,0,0];};
+function draw(){
+ const w=canvas.width,h=canvas.height,t=sceneTime(),c=scene.camera;
+ ctx.fillStyle="#252f42";ctx.fillRect(0,0,w,h);
+ const eye=sample(c.position,t,[0,1,-5]),target=sample(c.target,t,[0,0,0]),forward=unit(sub(target,eye)),right=unit(cross([0,1,0],forward)),up=cross(forward,right);
+ const focal=h/2/Math.tan(sample(c.fov,t,55)*Math.PI/360);
+ function project(p){let q=sub(p,eye),z=dot(q,forward);return z>.05?[w/2+focal*dot(q,right)/z,h/2-focal*dot(q,up)/z,z]:null;}
+ const items=[];
+ for(let i=0;i<scene.objects.length;i++){
+  const ob=scene.objects[i],p=sample(ob.position,t,[0,0,0]),color=linearHex(sample(ob.material?.albedo,t,[.6,.6,.6]).map(v=>Math.max(0,Math.min(1,v))));
+  if(ob.type==="sphere"){let q=project(p);if(q)items.push({q,rad:Math.max(2,focal*ob.radius/q[2]),i,color});}
+  else if(ob.type==="quad"&&Array.isArray(ob.vertices)){const pts=ob.vertices.map(project);if(pts.every(Boolean))items.push({q:pts[0],pts,i,color});}
+  else{let q=project(p);if(q)items.push({q,rad:25,i,color,placeholder:true});}
+ }
+ items.sort((a,b)=>b.q[2]-a.q[2]);
+ for(const a of items){
+  ctx.beginPath();ctx.strokeStyle=a.i===selected?"#e3f5ff":"#5e7087";ctx.lineWidth=a.i===selected?3:1;
+  if(a.pts){a.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=a.color;ctx.fill();}
+  else if(a.placeholder){ctx.rect(a.q[0]-a.rad,a.q[1]-a.rad,a.rad*2,a.rad*2);ctx.fillStyle=a.color;ctx.fill();}
+  else{ctx.arc(a.q[0],a.q[1],Math.min(2000,a.rad),0,Math.PI*2);let g=ctx.createRadialGradient(a.q[0]-a.rad*.25,a.q[1]-a.rad*.3,0,a.q[0],a.q[1],a.rad);g.addColorStop(0,"#f4f7ff");g.addColorStop(.4,a.color);g.addColorStop(1,"#17212e");ctx.fillStyle=g;ctx.fill();}
+  ctx.stroke();
+ }
+}
+function setVec(id,v){[...el(id).querySelectorAll("input")].forEach((e,i)=>e.value=Number(v[i]).toFixed(3));}
+function readVec(id){const v=[...el(id).querySelectorAll("input")].map(e=>Number(e.value));if(v.some(x=>!Number.isFinite(x)))throw Error("Invalid vector");return v;}
+function sync(){
+ const t=sceneTime(),ob=current(),mat=ob?.material??{};
+ el("time").max=duration();el("timeLabel").textContent=time().toFixed(2)+" s";
+ el("objects").replaceChildren(...scene.objects.map((o,i)=>new Option(o.name??o.type+" "+(i+1),i)));el("objects").value=String(selected);
+ setVec("position",sample(ob?.position,t,[0,0,0]));el("radius").value=ob?.radius??1;el("radius").disabled=ob?.type!=="sphere";
+ el("color").value=linearHex(sample(mat.albedo,t,[.8,.8,.8]).map(x=>Math.max(0,Math.min(1,x))));
+ el("metal").value=sample(mat.metallic,t,0);el("rough").value=sample(mat.roughness,t,.5);
+ for(const id of ["color","metal","rough","remove"])el(id).disabled=!ob;
+ el("position").querySelectorAll("input").forEach(e=>e.disabled=!ob||ob.type==="quad");
+ setVec("camera",sample(scene.camera.position,t,[0,1,-5]));
+ el("fov").value=sample(scene.camera.fov,t,55);el("focus").value=sample(scene.camera.focusDistance,t,5);el("aperture").value=sample(scene.camera.apertureRadius,t,0);
+ for(const id of ["width","height","fps","frames","samples"])el(id).value=scene.render[id];
+ draw();
+}
+const track=(o,key,value,fallback)=>{o[key]=setTrack(o[key],sceneTime(),value,el("key").checked,fallback);};
+function action(fn){return ()=>{try{fn();sync();message("");}catch(e){message(e.message);}};}
+function number(id,min,max){const n=Number(el(id).value);if(!Number.isFinite(n)||n<min||n>max)throw Error("Invalid "+id);return n;}
+el("objects").onchange=action(()=>{selected=Number(el("objects").value);});
+el("add").onclick=action(()=>{scene.objects.push({type:"sphere",name:"Sphere "+(scene.objects.length+1),position:[0,0,0],radius:.7,material:{albedo:[.4,.5,.65],roughness:.5,metallic:0}});selected=scene.objects.length-1;});
+el("remove").onclick=action(()=>{if(current())scene.objects.splice(selected,1);selected=Math.max(0,Math.min(selected,scene.objects.length-1));});
+el("position").onchange=action(()=>{if(current())track(current(),"position",readVec("position"),[0,0,0]);});
+el("radius").onchange=action(()=>{if(current()?.type==="sphere")current().radius=number("radius",.01,1000);});
+for(const [id,k,def,read] of [["color","albedo",[.8,.8,.8],()=>hexLinear(el("color").value)],["metal","metallic",0,()=>number("metal",0,1)],["rough","roughness",.5,()=>number("rough",0,1)]]){
+ el(id).onchange=action(()=>{if(current()){current().material??={};track(current().material,k,read(),def);}});
+}
+el("camera").onchange=action(()=>track(scene.camera,"position",readVec("camera"),[0,1,-5]));
+for(const [id,key,min,max,def] of [["fov","fov",10,120,55],["focus","focusDistance",.01,10000,5],["aperture","apertureRadius",0,10,0]])el(id).onchange=action(()=>track(scene.camera,key,number(id,min,max),def));
+for(const [id,min,max] of [["width",1,4096],["height",1,4096],["fps",1,120],["frames",1,10000],["samples",1,1024]])el(id).onchange=action(()=>{scene.render[id]=Math.round(number(id,min,max));});
+el("time").oninput=sync;
+function stop(){playing=false;cancelAnimationFrame(handle);el("play").textContent="Play";}
+el("play").onclick=()=>{if(playing){stop();return;}playing=true;el("play").textContent="Pause";start=performance.now()-1000*time();const loop=now=>{if(!playing)return;let t=(now-start)/1000;if(t>=duration()){el("time").value=duration();sync();stop();return;}el("time").value=t;sync();handle=requestAnimationFrame(loop);};handle=requestAnimationFrame(loop);};
+el("open").onclick=()=>el("file").click();
+el("file").onchange=async()=>{try{const f=el("file").files[0];if(!f)return;if(f.size>8*1024*1024)throw Error("Scene file too large");let d=validate(JSON.parse(await f.text()));stop();scene=d;selected=0;el("time").value=0;sync();message("Scene loaded");}catch(e){message(e.message);}finally{el("file").value="";}};
+el("save").onclick=()=>{try{validate(scene);const url=URL.createObjectURL(new Blob([JSON.stringify(scene,null,2)+"\n"],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="fusion-scene.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message("Scene JSON exported. Keep its relative assets beside the file.");}catch(e){message(e.message);}};
+sync();
