@@ -166,3 +166,9 @@ target_link_libraries(MotionControlTest PRIVATE PNG::PNG glm::glm Threads::Threa
 add_test(NAME CubicCameraMotion COMMAND MotionControlTest)
 add_test(NAME CinematicMotionRender COMMAND FusionDocumentRender ${CMAKE_SOURCE_DIR}/assets/scenes/cinematic-motion.json cinematic-frames)
 add_test(NAME ExactFrameRender COMMAND FusionDocumentRender ${CMAKE_SOURCE_DIR}/assets/scenes/cinematic-motion.json exact-frame 17 17)
+
+add_executable(TemporalIKTest tests/temporal_ik_test.cpp)
+target_include_directories(TemporalIKTest PRIVATE include)
+target_link_libraries(TemporalIKTest PRIVATE PNG::PNG glm::glm Threads::Threads nlohmann_json::nlohmann_json)
+add_test(NAME TemporalShutterAndIK COMMAND TemporalIKTest)
+add_test(NAME ShutterVideo COMMAND FusionDocumentRender ${CMAKE_SOURCE_DIR}/assets/scenes/shutter-motion.json shutter-frames)
