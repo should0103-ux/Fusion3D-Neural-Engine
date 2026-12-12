@@ -1,0 +1,43 @@
+name: Real pretrained scene planning
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/local_scene_model*.py'
+      - '.github/workflows/local-scene-model.yml'
+      - 'editor/ai_scene.py'
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install transformers==4.49.0
+      - name: Run actual model with no fallback
+        run: |
+          python scripts/local_scene_model_test.py
+          python scripts/local_scene_model.py "Create one red sphere at the origin, no other objects except the optional ground. Output JSON." model-scene
+          python scripts/local_scene_model_test.py model-scene
+      - name: Build native renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev ffmpeg libvulkan-dev
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFUSION3D_REQUIRE_ASSIMP=ON
+          cmake --build build --target FusionDocumentRender -j 2
+      - name: Render actual generated scene
+        run: |
+          python scripts/fusion_render.py model-scene/scene.json model-scene/render --quality quick
+          ffmpeg -v error -i model-scene/render/video.mp4 -f null -
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-model-editable-scene
+          path: model-scene/
+          retention-days: 7
