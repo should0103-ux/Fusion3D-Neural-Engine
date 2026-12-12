@@ -36,7 +36,7 @@ export function validate(doc){
  if(!doc||typeof doc!=="object"||!Array.isArray(doc.objects)||!doc.camera||!doc.render)throw Error("Expected Fusion3D scene JSON");
  const r=doc.render;
  for(const [k,min,max] of [["width",1,4096],["height",1,4096],["fps",1,120],["frames",1,10000],["samples",1,1024]])if(!Number.isInteger(r[k])||r[k]<min||r[k]>max)throw Error("Invalid render setting: "+k);
- for(const ob of doc.objects)if(!ob||!["sphere","mesh","quad"].includes(ob.type))throw Error("Unknown object type");
+ for(const ob of doc.objects)if(!ob||!["sphere","mesh","quad","hair"].includes(ob.type))throw Error("Unknown object type");
  return doc;
 }
 export function linearHex(a){return "#"+a.map(v=>Math.round(255*(v<=.0031308?12.92*v:1.055*Math.pow(Math.max(0,v),1/2.4)-.055)).toString(16).padStart(2,"0")).join("");}
@@ -65,4 +65,10 @@ export function transformVertex(v,position,rotation,scale){
  c=Math.cos(rotation[1]);s=Math.sin(rotation[1]);[x,z]=[c*x+s*z,-s*x+c*z];
  c=Math.cos(rotation[2]);s=Math.sin(rotation[2]);[x,y]=[c*x-s*y,s*x+c*y];
  return [x+position[0],y+position[1],z+position[2]];
+}
+
+export function hairGuidePoints(ob,t,index){
+ const guide=ob.strands[index],wind=sample(ob.wind,t,[0,0,0]),frequency=ob.frequency??2;
+ return guide.map((p,i)=>{const u=i/(guide.length-1),motion=u*u*Math.sin(t*frequency*2*Math.PI+(index%1024)*.61803399);
+ return p.map((v,j)=>v+wind[j]*motion);});
 }
