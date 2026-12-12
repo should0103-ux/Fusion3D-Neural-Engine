@@ -6,7 +6,9 @@ import shutil
 import tempfile
 import struct
 import zlib
-from production_assets import snapshot
+from production_assets import snapshot,validate_glb
+from glb_fixture import animated_glb,make_glb
+import subprocess
 from production_audio import narration_clip,sample_boundary
 from production import assemble,hash_file
 
@@ -82,5 +84,31 @@ def main():
         try:snapshot("panel.json",root,bad)
         except ValueError:pass
         else:raise AssertionError("External OBJ dependency accepted")
-    print("Native rig/hair preservation and OBJ/PNG production package verified")
+        # Actual embedded glTF animation clip import, packaging and rendered motion.
+        gltf,blob=animated_glb()
+        glb=make_glb(gltf,blob)
+        (root/"moving.glb").write_bytes(glb)
+        validate_glb(glb)
+        model={"render":{"width":96,"height":96,"fps":24,"frames":24,"samples":4},
+               "camera":{"position":[0,0,-4],"target":[0,0,0],"fov":40},
+               "objects":[{"type":"mesh","name":"Moving panel","asset":"moving.glb","clip":0,"loop":False,
+                           "material":{"albedo":[.2,.7,.9],"emission":[.1,.3,.4]}}]}
+        (root/"moving.json").write_text(json.dumps(model))
+        delivery=output.parent/"glb-production"
+        assemble([{"nativeScene":"moving.json","frames":24}],delivery,build,width=96,height=96,fps=24,samples=4,scene_root=root)
+        r=json.loads((delivery/"production-report.json").read_text())
+        a=r["shots"][0]["native_source"]["assets"][0]
+        assert hash_file(delivery/"shot-000"/a["packaged"])==hash_file(root/"moving.glb")
+        scene=json.loads((delivery/"shot-000/scene.json").read_text())
+        assert scene["objects"][0]["clip"]==0 and not scene["objects"][0]["loop"]
+        rgb=subprocess.check_output(["ffmpeg","-v","error","-i",str(delivery/"video.mp4"),"-f","rawvideo","-pix_fmt","rgb24","-"])
+        n=96*96*3
+        assert len(rgb)==24*n
+        assert sum(abs(a-b) for a,b in zip(rgb[:n],rgb[-n:]))/n>1,"No rendered GLB motion"
+        gltf["buffers"][0]["uri"]="external.bin"
+        for bad_glb in (make_glb(gltf,blob),glb[:-1]):
+            try:validate_glb(bad_glb)
+            except ValueError:pass
+            else:raise AssertionError("Invalid or external GLB accepted")
+    print("Native rig/hair preservation, OBJ/PNG and embedded GLB clip production verified")
 if __name__=="__main__":main()

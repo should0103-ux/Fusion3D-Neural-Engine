@@ -206,6 +206,7 @@ jobs:
             build/studio-production/
             build/narrated-production/
             build/native-production/
+            build/glb-production/
           retention-days: 7
           if-no-files-found: error
 
