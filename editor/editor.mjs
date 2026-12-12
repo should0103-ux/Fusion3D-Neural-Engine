@@ -64,4 +64,23 @@ el("play").onclick=()=>{if(playing){stop();return;}playing=true;el("play").textC
 el("open").onclick=()=>el("file").click();
 el("file").onchange=async()=>{try{const f=el("file").files[0];if(!f)return;if(f.size>8*1024*1024)throw Error("Scene file too large");let d=validate(JSON.parse(await f.text()));stop();scene=d;selected=0;el("time").value=0;sync();message("Scene loaded");}catch(e){message(e.message);}finally{el("file").value="";}};
 el("save").onclick=()=>{try{validate(scene);const url=URL.createObjectURL(new Blob([JSON.stringify(scene,null,2)+"\n"],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="fusion-scene.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message("Scene JSON exported. Keep its relative assets beside the file.");}catch(e){message(e.message);}};
+let videoURL;
+el("render").onclick=async()=>{
+ const btn=el("render");btn.disabled=true;
+ try{
+  const doc=clone(validate(scene));let r=doc.render;
+  const scale=Math.min(1,320/r.width,240/r.height);
+  r.width=Math.max(16,Math.floor(r.width*scale/2)*2);r.height=Math.max(16,Math.floor(r.height*scale/2)*2);
+  r.frames=Math.min(r.frames,24);r.samples=Math.min(r.samples,8);r.fps=Math.min(r.fps,60);
+  message("Native CPU rendering preview...");
+  const session=await fetch("/api/session",{cache:"no-store"});if(!session.ok)throw Error("Local render bridge unavailable");
+  const {token}=await session.json();if(!token)throw Error("Local render bridge unavailable");
+  const result=await fetch("/api/render",{method:"POST",headers:{"Content-Type":"application/json","X-Fusion-Token":token},body:JSON.stringify(doc)});
+  if(!result.ok){const data=await result.json();throw Error(data.error||"Native render failed");}
+  const blob=await result.blob();if(blob.type!=="video/mp4")throw Error("Expected MP4");
+  if(videoURL)URL.revokeObjectURL(videoURL);videoURL=URL.createObjectURL(blob);
+  el("video").src=videoURL;el("video").hidden=false;el("download").href=videoURL;el("download").hidden=false;
+  message("Native MP4 ready: "+r.width+" × "+r.height+", "+r.frames+" frames.");
+ }catch(e){message(e.message);}finally{btn.disabled=false;}
+};
 sync();
