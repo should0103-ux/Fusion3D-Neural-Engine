@@ -57,3 +57,6 @@ Facial expression capture via MediaPipe and editable explicit morph mapping impl
 Actual face blendshape inference and native mapped-morph render passed (48954839815). Actual speech-to-editable-viseme CI configured with Rhubarb and original synthesized voice; results pending. Production facial animation quality and full realistic character rig remain open.
 
 Native object-selection binary mask export added for neural video refinement, with first-visible-surface occlusion and frame-index matching. Anti-aliased/blurred/transmitted masks and actual video model inference remain open. Source geometry preserved.
+
+## Fixed scope and tracking
+The user's full original ambition includes using Blender technology, licensed Unreal Engine integration and AI video generation while retaining an independent editable native core. Direct Blender application and Unreal runtime integration remain required and are not satisfied by standalone Cycles or USD alone. No original quality, editing, generative or delivery gate is removed. Track progress using docs/PROGRESS.md and docs/progress.json; do not change the rubric or claim comparative quality without acceptance evidence.

@@ -1,0 +1,145 @@
+{
+  "schema": "fusion3d.progress.v1",
+  "as_of_commit": "cdce959222c040678d4df35b0b8b41e576b0494e",
+  "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
+  "gates": [
+    {
+      "id": "G01",
+      "title": "Native engine and resource management",
+      "score": 1,
+      "evidence": "C++ scene engine and CPU acceleration tests; production memory/resource lifecycle benchmarks remain"
+    },
+    {
+      "id": "G02",
+      "title": "Editable geometry and mesh modeling",
+      "score": 1,
+      "evidence": "Mesh editing, modifiers, transforms; full modeling, sculpting and reversible per-frame editing remain"
+    },
+    {
+      "id": "G03",
+      "title": "3D asset interchange",
+      "score": 1,
+      "evidence": "OBJ/GLB, animation clips, evaluated USD interchange; full format and rig/material fidelity remains"
+    },
+    {
+      "id": "G04",
+      "title": "PBR textures and materials",
+      "score": 1,
+      "evidence": "Imported scalar factors and embedded PNG color, metal, roughness, normal tests; broader maps, formats, sampler/alpha and physical fidelity remain"
+    },
+    {
+      "id": "G05",
+      "title": "Photorealistic CPU and Cycles rendering",
+      "score": 1,
+      "evidence": "Actual standalone Cycles and CPU rendering verified; production-grade complex scenes and consistency remain"
+    },
+    {
+      "id": "G06",
+      "title": "Real-time GPU rendering and acceleration",
+      "score": 1,
+      "evidence": "Vulkan compute and BVH verified on available runners; physical GPU optimization, resource management and parity remain"
+    },
+    {
+      "id": "G07",
+      "title": "Character rigging, IK, retargeting and motion",
+      "score": 1,
+      "evidence": "Native rigs and clips verified; complex multi-character constraints and editing remain"
+    },
+    {
+      "id": "G08",
+      "title": "Facial expression and speech animation",
+      "score": 1,
+      "evidence": "MediaPipe and Rhubarb actual tests; realistic face rig, neural voice and accuracy remain"
+    },
+    {
+      "id": "G09",
+      "title": "Physics, cloth and hair",
+      "score": 1,
+      "evidence": "Bullet, cloth and hair foundations; robust collision, self-collision, high-quality dynamics remain"
+    },
+    {
+      "id": "G10",
+      "title": "Cinematic camera, lighting and timeline",
+      "score": 1,
+      "evidence": "Camera motion, cuts, focus and light controls; collision, full timeline editing and complex continuity remain"
+    },
+    {
+      "id": "G11",
+      "title": "AI image-to-editable-3D and reconstruction",
+      "score": 1,
+      "evidence": "Actual TripoSR and relative-depth inference; multi-view/detail/generalization benchmarks remain"
+    },
+    {
+      "id": "G12",
+      "title": "Realistic human character generation",
+      "score": 0,
+      "evidence": "No verified end-to-end realistic human mesh, skin, hair and automatic rig creation"
+    },
+    {
+      "id": "G13",
+      "title": "Text-to-scene and storyboard generation",
+      "score": 1,
+      "evidence": "Bounded local model protocol and editable multi-shot compilation; real model and detailed planning benchmarks remain"
+    },
+    {
+      "id": "G14",
+      "title": "AI video generation and 3D-consistent refinement",
+      "score": 1,
+      "evidence": "Wan VACE adapter, native masks and synthetic merge; no actual GPU diffusion or consistent geometry generation verification"
+    },
+    {
+      "id": "G15",
+      "title": "Reference video analysis and editable reconstruction",
+      "score": 1,
+      "evidence": "Cut, optical flow, calibrated camera/SfM/stereo tests; arbitrary real footage reconstruction and fidelity remain"
+    },
+    {
+      "id": "G16",
+      "title": "Persistent world and character continuity",
+      "score": 0,
+      "evidence": "No verified persistent cross-project world/identity memory system"
+    },
+    {
+      "id": "G17",
+      "title": "Professional unified editor",
+      "score": 1,
+      "evidence": "Local browser editor prototype; complete Blender/Unreal-class UI, undo, keyframes, scene tools and device workflow remain"
+    },
+    {
+      "id": "G18",
+      "title": "Direct Blender and licensed Unreal integration",
+      "score": 0,
+      "evidence": "Standalone Cycles and USD are foundations counted elsewhere; actual Blender application and Unreal runtime round trips not verified"
+    },
+    {
+      "id": "G19",
+      "title": "Editable multi-shot audio/video delivery",
+      "score": 2,
+      "evidence": "Actual editable native/GLB shot packages, concurrent CPU render, narration/audio and MP4 encode/decode verified; optional new subtitle test pending"
+    },
+    {
+      "id": "G20",
+      "title": "Final quality, stability and performance acceptance",
+      "score": 0,
+      "evidence": "No representative original realistic human production benchmark, comparative quality validation, physical GPU or device acceptance"
+    }
+  ],
+  "points": 17,
+  "max_points": 40,
+  "progress_percent": 42.5,
+  "remaining_score_percent": 57.5,
+  "fully_accepted_gates": 1,
+  "gate_count": 20,
+  "verified_runs": [
+    48989879997,
+    48989879991,
+    48989879993,
+    48989389901,
+    48951616201,
+    48954839815,
+    48955098219
+  ],
+  "pending_runs": [
+    48990243178
+  ]
+}

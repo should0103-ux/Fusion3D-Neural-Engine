@@ -1,0 +1,37 @@
+# Fusion3D fixed progress scorecard
+
+This initial rubric tracks the user's full original scope, not a reduced MVP. Equal weights are a tracking decision, not a measured estimate of engineering effort. Do not interpret the score as a production-readiness percentage or a deadline. A prototype is not a completed production-grade module. Update evidence and scores only when results justify it; do not shrink, replace or reweight these gates to inflate progress.
+
+- 0 points: no qualifying end-to-end implementation.
+- 1 point: partial implementation/prototype; production acceptance still open.
+- 2 points: the scoped acceptance of the milestone is verified.
+
+Baseline at cdce959222c040678d4df35b0b8b41e576b0494e: **17/40 points (42.5% tracked progress; 57.5% remaining score)**. Strict fully accepted milestones: **1/20 (5%)**. Fifteen milestones are partial; four have no qualifying end-to-end implementation.
+
+| Gate | Scope | Score / 2 | Evidence and remaining work |
+|---|---|---:|---|
+| G01 | Native engine and resource management | 1 | C++ scene engine and CPU acceleration tests; production memory/resource lifecycle benchmarks remain |
+| G02 | Editable geometry and mesh modeling | 1 | Mesh editing, modifiers, transforms; full modeling, sculpting and reversible per-frame editing remain |
+| G03 | 3D asset interchange | 1 | OBJ/GLB, animation clips, evaluated USD interchange; full format and rig/material fidelity remains |
+| G04 | PBR textures and materials | 1 | Imported scalar factors and embedded PNG color, metal, roughness, normal tests; broader maps, formats, sampler/alpha and physical fidelity remain |
+| G05 | Photorealistic CPU and Cycles rendering | 1 | Actual standalone Cycles and CPU rendering verified; production-grade complex scenes and consistency remain |
+| G06 | Real-time GPU rendering and acceleration | 1 | Vulkan compute and BVH verified on available runners; physical GPU optimization, resource management and parity remain |
+| G07 | Character rigging, IK, retargeting and motion | 1 | Native rigs and clips verified; complex multi-character constraints and editing remain |
+| G08 | Facial expression and speech animation | 1 | MediaPipe and Rhubarb actual tests; realistic face rig, neural voice and accuracy remain |
+| G09 | Physics, cloth and hair | 1 | Bullet, cloth and hair foundations; robust collision, self-collision, high-quality dynamics remain |
+| G10 | Cinematic camera, lighting and timeline | 1 | Camera motion, cuts, focus and light controls; collision, full timeline editing and complex continuity remain |
+| G11 | AI image-to-editable-3D and reconstruction | 1 | Actual TripoSR and relative-depth inference; multi-view/detail/generalization benchmarks remain |
+| G12 | Realistic human character generation | 0 | No verified end-to-end realistic human mesh, skin, hair and automatic rig creation |
+| G13 | Text-to-scene and storyboard generation | 1 | Bounded local model protocol and editable multi-shot compilation; real model and detailed planning benchmarks remain |
+| G14 | AI video generation and 3D-consistent refinement | 1 | Wan VACE adapter, native masks and synthetic merge; no actual GPU diffusion or consistent geometry generation verification |
+| G15 | Reference video analysis and editable reconstruction | 1 | Cut, optical flow, calibrated camera/SfM/stereo tests; arbitrary real footage reconstruction and fidelity remain |
+| G16 | Persistent world and character continuity | 0 | No verified persistent cross-project world/identity memory system |
+| G17 | Professional unified editor | 1 | Local browser editor prototype; complete Blender/Unreal-class UI, undo, keyframes, scene tools and device workflow remain |
+| G18 | Direct Blender and licensed Unreal integration | 0 | Standalone Cycles and USD are foundations counted elsewhere; actual Blender application and Unreal runtime round trips not verified |
+| G19 | Editable multi-shot audio/video delivery | 2 | Actual editable native/GLB shot packages, concurrent CPU render, narration/audio and MP4 encode/decode verified; optional new subtitle test pending |
+| G20 | Final quality, stability and performance acceptance | 0 | No representative original realistic human production benchmark, comparative quality validation, physical GPU or device acceptance |
+
+Verified current material/renderer tests: [engine and parallel production jobs](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879997), [actual standalone Cycles](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879991), [OIDN](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879993). Latest subtitle integration run 48990243178 was pending at check.
+
+## Scope protection
+The final goal remains an independent editable Fusion3D core plus reuse/integration of Blender technology (including Cycles and optional Blender application interchange), licensed Unreal Engine integration through supported interfaces, and real AI video generation. Preserve existing capabilities and acceptance gates. Direct application integration is not equivalent to having compiled standalone Cycles or exported USD. Full software quality and superiority to any reference are unverified; use original scenes and authorized benchmark material. No proprietary source redistribution or unsupported licensing assumptions.

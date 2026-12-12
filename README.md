@@ -12,7 +12,7 @@ python3 scripts/fusion_render.py assets/scenes/integrated-cinematic.json output 
 The output directory contains an MP4, verified stream metadata, render settings and a report. The original editable scene and relative assets are preserved. Add --backend vulkan to use the compute renderer; CPU and compute have different quality/features. The editor is launched locally with python3 editor/server.py --renderer build/FusionDocumentRender. It is not an Android app or public hosted service.
 
 ## Project continuity
-Read docs/PROJECT_STATE.md and docs/ROADMAP.md before modifying the engine. Use actual CI results, not file count, to judge completion.
+Read docs/PROJECT_STATE.md, docs/ROADMAP.md and docs/PROGRESS.md before modifying the engine. Use actual CI results, not file count, to judge completion.
 
 ## Neural image-to-video (optional)
 Install the model dependencies from .github/workflows/neural-depth.yml. Run python3 scripts/image_to_video.py input.png output --backend cpu . This is a relative-depth surface and editable camera animation pipeline, not full image-to-3D generation. See docs/NEURAL_DEPTH.md.
