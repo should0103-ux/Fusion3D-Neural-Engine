@@ -1,0 +1,128 @@
+{
+  "render": {
+    "width": 320,
+    "height": 240,
+    "fps": 24,
+    "frames": 1,
+    "samples": 48
+  },
+  "camera": {
+    "position": [
+      0,
+      1,
+      -6
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "fov": 39
+  },
+  "light": {
+    "position": [
+      -3,
+      5,
+      -4
+    ],
+    "power": [
+      65,
+      60,
+      55
+    ],
+    "radius": 1
+  },
+  "objects": [
+    {
+      "name": "Clear glass",
+      "type": "sphere",
+      "position": [
+        -0.95,
+        0,
+        0
+      ],
+      "radius": 1,
+      "material": {
+        "albedo": [
+          1,
+          1,
+          1
+        ],
+        "transmission": 1,
+        "ior": 1.5,
+        "roughness": 0
+      }
+    },
+    {
+      "name": "Blue glass",
+      "type": "sphere",
+      "position": [
+        1.05,
+        -0.15,
+        0.2
+      ],
+      "radius": 0.85,
+      "material": {
+        "albedo": [
+          0.35,
+          0.8,
+          1
+        ],
+        "transmission": 1,
+        "ior": 1.45,
+        "roughness": 0
+      }
+    },
+    {
+      "name": "Background object",
+      "type": "sphere",
+      "position": [
+        -0.5,
+        -0.3,
+        2
+      ],
+      "radius": 0.7,
+      "material": {
+        "albedo": [
+          0.85,
+          0.2,
+          0.07
+        ],
+        "roughness": 0.5
+      }
+    },
+    {
+      "type": "quad",
+      "vertices": [
+        [
+          -10,
+          -1,
+          -10
+        ],
+        [
+          10,
+          -1,
+          -10
+        ],
+        [
+          10,
+          -1,
+          10
+        ],
+        [
+          -10,
+          -1,
+          10
+        ]
+      ],
+      "material": {
+        "albedo": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "roughness": 0.8
+      }
+    }
+  ]
+}
