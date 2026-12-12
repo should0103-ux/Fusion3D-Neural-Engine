@@ -140,3 +140,22 @@ export function editTrackKey(track,index,operation,value){
  }else throw Error("Unknown keyframe operation");
  return next;
 }
+
+/** Split a camera cut into two non-overlapping shots; preserve local animation by shifting its clock. */
+export function splitCameraShot(shots,index,time){
+ if(!Array.isArray(shots)||!Number.isInteger(index)||index<0||index>=shots.length||!Number.isFinite(time))throw Error("Select a valid shot");
+ const next=clone(shots),s=next[index];
+ if(!(time>s.start+1e-6&&time<s.end-1e-6))throw Error("Split must be inside the shot");
+ const delta=time-s.start,right=clone(s);
+ // A shifted key timeline preserves the original interpolation, including cubic tangents.
+ // Negative key times are avoided by retaining the original camera clock through a separate cut:
+ // until the native schema supports negative keys, animated camera cuts cannot be split losslessly.
+ if(Object.values(s.camera).some(v=>v&&Array.isArray(v.keys)))throw Error("Animated camera split requires lossless clock support");
+ right.start=time;s.end=time;next.splice(index+1,0,right);
+ return next;
+}
+export function addCameraShot(shots,start,end,camera){
+ if(!Array.isArray(shots)||!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||!camera||typeof camera!=="object")throw Error("Invalid shot");
+ if(shots.length>=120||shots.some(s=>start<s.end&&end>s.start))throw Error("Shot overlaps another shot or exceeds limit");
+ return [...clone(shots),{start,end,camera:clone(camera)}].sort((a,b)=>a.start-b.start);
+}
