@@ -25,7 +25,7 @@ inline void writeCyclesXML(std::ostream& os,const DocumentFrame& frame,int w,int
  os<<"<camera width=\""<<w<<"\" height=\""<<h<<"\" type=\"perspective\" fov=\""<<fov<<"\" aperturesize=\""<<camera.apertureRadius<<"\" focaldistance=\""<<camera.focusDistance<<"\" />\n</transform>\n";
  auto ambient=times(plus(world.environmentHorizon,world.environmentZenith),.5f*world.environmentStrength);
  os<<"<background><background name=\"bg\" color=\""<<vec(ambient)<<"\" strength=\"1\"/><connect from=\"bg background\" to=\"output surface\"/></background>\n";
- auto light=[&](const PointLight& l){os<<"<transform translate=\""<<vec(l.position)<<"\"><light light_type=\"point\" strength=\""<<vec(l.power)<<"\"/></transform>\n";};
+ auto light=[&](const PointLight& l){os<<"<transform translate=\""<<vec(l.position)<<"\"><light light_type=\"point\" strength=\""<<vec(l.power)<<"\" radius=\""<<l.radius<<"\"/></transform>\n";};
  light(world.light);for(auto& l:world.additionalLights)light(l);
  // Group triangle soup by material, with identical vertex coordinates retained.
  struct Group{Surface material;std::vector<V3> vertices;};
@@ -40,8 +40,8 @@ inline void writeCyclesXML(std::ostream& os,const DocumentFrame& frame,int w,int
   auto p=[&](int i,int j){float a=pi*i/rings,b=2*pi*j/sides;return plus(s.center,times({std::sin(a)*std::cos(b),std::cos(a),std::sin(a)*std::sin(b)},s.radius));};
   for(int i=0;i<rings;i++)for(int j=0;j<sides;j++){
    auto a=p(i,j),b=p(i+1,j),c=p(i+1,j+1),d=p(i,j+1);
-   if(i!=rings-1)add(s.material,a,b,c);
-   if(i!=0)add(s.material,a,c,d);
+   if(i!=rings-1)add(s.material,a,c,b);
+   if(i!=0)add(s.material,a,d,c);
   }
  }
  size_t id=0;

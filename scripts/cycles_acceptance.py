@@ -10,7 +10,7 @@ images=[]
 for path in frames:
     with Image.open(path) as im:
         rgb=im.convert("RGB")
-        if rgb.size!=(192,128):raise RuntimeError("Unexpected dimensions")
+        if rgb.size!=(192,128):raise RuntimeError(f"Unexpected dimensions: {rgb.size}")
         if max(ImageStat.Stat(rgb).stddev)<2:raise RuntimeError("Blank or nearly constant image")
         images.append(rgb)
 delta=sum(ImageStat.Stat(ImageChops.difference(images[0],images[-1])).mean)/3

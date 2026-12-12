@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/cycles.yml'
       - 'scripts/cycles_render.py'
+      - 'scripts/cycles_acceptance.py'
       - 'include/fusion3d/cycles_xml.hpp'
 permissions:
   contents: read
