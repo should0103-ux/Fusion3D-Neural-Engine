@@ -59,7 +59,11 @@ def main():
         bpy.ops.file.pack_all()
         if not all(image.packed_file and image.size[0]>0 for image in texture_images):
             raise RuntimeError("Imported texture missing packed pixels")
+    # Blender clamps its render range to frame 1; a static USD stage at time 0
+    # has no animated samples and can safely be evaluated at frame 1.
     first,last=scene.frame_start,scene.frame_end
+    if a.require_base_texture and first==last==0:
+        scene.frame_start=1;scene.frame_end=1;first=last=1
     scene.frame_set(first);start=list(scene.camera.matrix_world.translation)
     scene.frame_set(last);end=list(scene.camera.matrix_world.translation)
     imported_lights=[o for o in scene.objects if o.type=="LIGHT"]
@@ -89,6 +93,12 @@ def main():
             p=[world_to_camera_view(scene,scene.camera,evaluated.matrix_world@Vector(v)) for v in evaluated.bound_box]
             diagnostics[mesh.name]={"projected_bounds":[min(v.x for v in p),min(v.y for v in p),max(v.x for v in p),max(v.y for v in p)],
                 "min_camera_depth":min(v.z for v in p),"uv_layers":[layer.name for layer in mesh.data.uv_layers]}
+        origin=scene.camera.matrix_world.translation
+        direction=scene.camera.matrix_world.to_quaternion()@Vector((0,0,-1))
+        hit,location,normal,index,obj,matrix=scene.ray_cast(graph,origin,direction)
+        print("Texture center ray:",json.dumps({"hit":hit,"object":obj.name if obj else None,"direction":list(direction),"location":list(location)}),flush=True)
+        for mesh in meshes:
+            print("Texture mesh render state:",json.dumps({"name":mesh.name,"hide_render":mesh.hide_render,"visible_camera":mesh.visible_camera,"polygons":len(mesh.data.polygons),"evaluated_polygons":len(mesh.evaluated_get(graph).data.polygons),"matrix":[list(row) for row in mesh.matrix_world],"collections":[{"name":c.name,"hide_render":c.hide_render} for c in mesh.users_collection]}),flush=True)
         print("Texture import diagnostics:",json.dumps({"camera":list(scene.camera.matrix_world.translation),"lens":scene.camera.data.lens,"sensor_width":scene.camera.data.sensor_width,"sensor_height":scene.camera.data.sensor_height,"clip_start":scene.camera.data.clip_start,"clip_end":scene.camera.data.clip_end,"meshes":diagnostics}),flush=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(out/"scene.blend"))
     for i in sorted({first,last}):
