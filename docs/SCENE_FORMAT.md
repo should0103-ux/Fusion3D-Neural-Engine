@@ -11,4 +11,10 @@ FusionDocumentRender accepts a JSON scene and output directory. See assets/scene
 Limitations: rig data is manually specified, not automatically extracted from FBX/glTF; facial expressions need authored morph shapes. CPU path tracing uses simplified materials, not a production renderer. No AI generation yet.
 
 ## Ray traced texture maps
-Materials optionally accept colorMap, roughnessMap and metallicMap with PNG paths relative to the scene file. Color maps multiply the albedo after sRGB decoding; roughness and metallic maps use the red channel and multiply the scalar parameter. Inline meshes accept one UV pair per vertex, imported meshes use UV channel zero, quads have default UVs and spheres use spherical projection. Nearest-neighbor repeat sampling is used. Maps are explicit; automatic material discovery, normal maps and full PBR remain pending.
+Materials optionally accept colorMap, roughnessMap and metallicMap with PNG paths relative to the scene file. Color maps multiply the albedo after sRGB decoding; roughness and metallic maps use the red channel and multiply the scalar parameter. Inline meshes accept one UV pair per vertex, imported meshes use UV channel zero, quads have default UVs and spheres use spherical projection. Nearest-neighbor repeat sampling is used. Maps are explicit; automatic material discovery and full PBR remain pending.
+
+## Lighting and surface detail
+Materials accept normalMap (tangent-space PNG, linear channels), normalStrength (0 to 4), and emission (nonnegative linear RGB). The primary light and optional lights array support position, power and radius. A positive radius samples a disk facing the shaded point to approximate soft shadows. Direct illumination uses a GGX-based BRDF; indirect bounces remain simplified. Emissive surfaces do not yet have explicit light sampling.
+
+## Browser editor
+Serve the repository locally using python3 -m http.server 8000 --bind 127.0.0.1, then open /editor/. The editor opens and saves native scene JSON, supports adding spheres, editing selected objects, camera lens settings, animation keyframes and timeline playback. Preview is a simplified canvas visualization; native rendering still uses FusionDocumentRender. Imported models are represented by placeholders. The editor does not upload files or start renders, and relative mesh/texture assets must be kept with the scene.
