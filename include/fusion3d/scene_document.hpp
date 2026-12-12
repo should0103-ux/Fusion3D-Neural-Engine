@@ -65,6 +65,26 @@ inline Surface documentMaterial(const Json& j,float time=0,const TextureResolver
  return s;
 }
 inline glm::vec3 glmVector(V3 v){return {v.x,v.y,v.z};}
+inline glm::quat quaternion4(const Json& j){
+ if(!j.is_array()||j.size()!=4)throw std::invalid_argument("Expected quaternion [w,x,y,z]");
+ glm::quat q(scalar(j[0]),scalar(j[1]),scalar(j[2]),scalar(j[3]));
+ if(glm::length(q)<1e-6f)throw std::invalid_argument("Zero quaternion");
+ return glm::normalize(q);
+}
+inline glm::quat animatedQuaternion(const Json& j,float time){
+ if(j.is_array())return quaternion4(j);
+ const auto& keys=j.at("keys");if(!keys.is_array()||keys.empty())throw std::invalid_argument("Missing quaternion keys");
+ float previous=-std::numeric_limits<float>::infinity();
+ for(const auto& k:keys){float t=scalar(k.at("time"));if(t<=previous)throw std::invalid_argument("Key times must increase");previous=t;quaternion4(k.at("value"));}
+ if(time<=scalar(keys.front().at("time")))return quaternion4(keys.front().at("value"));
+ for(size_t i=1;i<keys.size();i++){
+  float b=scalar(keys[i].at("time"));if(time<=b){
+   float a=scalar(keys[i-1].at("time")),u=segmentFraction(keys[i-1],(time-a)/(b-a));
+   return glm::normalize(glm::slerp(quaternion4(keys[i-1].at("value")),quaternion4(keys[i].at("value")),u));
+  }
+ }
+ return quaternion4(keys.back().at("value"));
+}
 inline glm::mat4 bindMatrix(const Json& j){
  if(!j.is_array()||j.size()!=16)throw std::invalid_argument("Expected 16 inverse bind values, column-major");
  glm::mat4 m(1);
@@ -89,12 +109,35 @@ inline Mesh documentDeform(const Mesh& base,const Json& obj,float time){
    bind.translation=glmVector(vector3(j.value("bindTranslation",Json::array({0,0,0}))));
    bind.rotation=glm::quat(glmVector(vector3(j.value("bindRotation",Json::array({0,0,0})))));
    bind.scale=glmVector(vector3(j.value("bindScale",Json::array({1,1,1}))));
+   if(j.contains("bindQuaternion"))bind.rotation=quaternion4(j.at("bindQuaternion"));
+   if(j.contains("limits")){
+    bind.limit.enabled=true;bind.limit.reference=bind.rotation;
+    bind.limit.minimum=glmVector(vector3(j.at("limits").at("min")));
+    bind.limit.maximum=glmVector(vector3(j.at("limits").at("max")));
+   }
    rest.push_back(bind);
    Joint pose=bind;
    if(j.contains("translation"))pose.translation=glmVector(animatedVector(j.at("translation"),time));
    if(j.contains("rotation"))pose.rotation=glm::quat(glmVector(animatedVector(j.at("rotation"),time)));
    if(j.contains("scale"))pose.scale=glmVector(animatedVector(j.at("scale"),time));
-   joints.push_back(pose);
+   if(j.contains("quaternion"))pose.rotation=animatedQuaternion(j.at("quaternion"),time);
+   constrainJoint(pose);joints.push_back(pose);
+  }
+  if(rig.contains("layers")){
+   for(const auto& layer:rig.at("layers")){
+    float weight=animatedScalar(layer.value("weight",Json(1)),time),localTime=time*scalar(layer.value("speed",Json(1)))+scalar(layer.value("offset",Json(0)));
+    if(!std::isfinite(localTime))throw std::invalid_argument("Invalid layer time");
+    auto pose=joints;std::vector<float> mask(joints.size(),0);
+    for(const auto& channel:layer.at("channels")){
+     int index=channel.at("joint").get<int>();if(index<0||size_t(index)>=joints.size())throw std::invalid_argument("Unknown layer joint");
+     auto& j=pose[index];mask[index]=scalar(channel.value("mask",Json(1)));
+     if(channel.contains("translation"))j.translation=glmVector(animatedVector(channel.at("translation"),localTime));
+     if(channel.contains("rotation"))j.rotation=glm::quat(glmVector(animatedVector(channel.at("rotation"),localTime)));
+     if(channel.contains("quaternion"))j.rotation=animatedQuaternion(channel.at("quaternion"),localTime);
+     if(channel.contains("scale"))j.scale=glmVector(animatedVector(channel.at("scale"),localTime));
+    }
+    blendPose(joints,pose,weight,mask);
+   }
   }
   auto bindWorld=jointMatrices(rest);
   for(size_t i=0;i<joints.size();i++){
@@ -121,7 +164,7 @@ inline Mesh documentDeform(const Mesh& base,const Json& obj,float time){
     float strength=animatedScalar(constraint.value("strength",Json(1)),time);
     if(strength<0||strength>1)throw std::invalid_argument("Invalid IK strength");
     auto solved=joints;solveIK(solved,size_t(tip),size_t(root),target,constraint.value("iterations",24));
-    for(size_t j=0;j<joints.size();j++)joints[j].rotation=glm::normalize(glm::slerp(joints[j].rotation,solved[j].rotation,strength));
+    for(size_t j=0;j<joints.size();j++){joints[j].rotation=glm::normalize(glm::slerp(joints[j].rotation,solved[j].rotation,strength));constrainJoint(joints[j]);}
    }
   }
   mesh=skinMesh(mesh,weights,jointMatrices(joints));
