@@ -149,6 +149,12 @@ jobs:
           python3 scripts/humanoid_fixture.py build/humanoid-scene.json
           python3 scripts/fusion_render.py build/humanoid-scene.json build/humanoid-output --quality quick
           cp build/humanoid-output/video.mp4 fusion-humanoid-rig.mp4
+      - name: Verify authored IK limb motion render
+        run: |
+          python3 scripts/limb_motion_test.py build/limb-motion.json
+          build/FusionDocumentRender build/limb-motion.json build/limb-motion-frames
+          /usr/bin/python3 -c "from PIL import Image,ImageStat,ImageChops; a=Image.open('build/limb-motion-frames/frame00000.ppm'); b=Image.open('build/limb-motion-frames/frame00012.ppm'); assert sum(ImageStat.Stat(ImageChops.difference(a,b)).mean)/3 > 0.5"
+          ffmpeg -v error -framerate 24 -i build/limb-motion-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-limb-motion.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -191,6 +197,7 @@ jobs:
             fusion-integrated-compute.mp4
             fusion-one-command.mp4
             fusion-humanoid-rig.mp4
+            fusion-limb-motion.mp4
             fusion-one-command-report.json
           retention-days: 7
           if-no-files-found: error
@@ -263,6 +270,7 @@ jobs:
           python3 scripts/reference_timing_test.py
           python3 scripts/fusion_render_test.py
           python3 scripts/humanoid_bind_test.py
+          python3 scripts/limb_motion_test.py
           python3 scripts/pose_landmarks_test.py
           /usr/bin/python3 scripts/pose_registration_test.py
           /usr/bin/python3 scripts/neural_depth_test.py
