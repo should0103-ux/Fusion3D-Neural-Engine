@@ -247,6 +247,20 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
   if(light.radius<0||light.power.x<0||light.power.y<0||light.power.z<0)throw std::invalid_argument("Invalid light settings");
   return light;
  };
+ if(doc.contains("environment")){
+  const auto& e=doc.at("environment");
+  frame.world.environmentHorizon=animatedVector(e.value("horizon",Json::array({.28,.30,.34})),time);
+  frame.world.environmentZenith=animatedVector(e.value("zenith",Json::array({.55,.72,1})),time);
+  frame.world.environmentStrength=animatedScalar(e.value("strength",Json(1)),time);
+  frame.world.environmentRotation=animatedScalar(e.value("rotation",Json(0)),time);
+  auto a=frame.world.environmentHorizon,b=frame.world.environmentZenith;
+  if(frame.world.environmentStrength<0||frame.world.environmentStrength>100||a.x<0||a.y<0||a.z<0||b.x<0||b.y<0||b.z<0||a.x>100||a.y>100||a.z>100||b.x>100||b.y>100||b.z>100)throw std::invalid_argument("Invalid environment settings");
+  if(e.contains("map")){
+   if(!textures)throw std::invalid_argument("Environment texture resolver missing");
+   frame.world.environmentMap=textures(e.at("map").get<std::string>());
+   if(!frame.world.environmentMap)throw std::runtime_error("Environment texture not loaded");
+  }
+ }
  if(doc.contains("light"))frame.world.light=readLight(doc.at("light"));
  if(doc.contains("lights")){
   if(!doc.at("lights").is_array())throw std::invalid_argument("Expected light array");
