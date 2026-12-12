@@ -205,6 +205,7 @@ jobs:
             build/coverage-masks/blur/mask00002.png
             build/studio-production/
             build/narrated-production/
+            build/native-production/
           retention-days: 7
           if-no-files-found: error
 

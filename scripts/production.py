@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import time
 from fusion_render import ROOT, export_project, integer
 from production_audio import narration_clip, concatenate, sample_boundary, RATE
+from production_assets import snapshot
 sys.path.insert(0,str(ROOT/"editor"))
 from ai_scene import compile_plan, generate_scene
 
@@ -17,7 +18,7 @@ def hash_file(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source", cycles=None,
-             width=320,height=240,fps=24,samples=8,model_endpoint=None,model_name="local",narration_voice="en-us",narration_rate=160,workers=1):
+             width=320,height=240,fps=24,samples=8,model_endpoint=None,model_name="local",narration_voice="en-us",narration_rate=160,workers=1,scene_root=None):
     if type(workers) is not int or not 1<=workers<=4:raise ValueError("Workers must be 1–4")
     if workers>1 and backend!="cpu":raise ValueError("Parallel shot rendering currently supports CPU only; use one worker for GPU/Cycles")
     output=Path(output).resolve()
@@ -36,9 +37,17 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
             if not isinstance(shot,dict):raise ValueError("Invalid shot")
             frames=integer(shot,"frames",1,240)
             if total+frames>2400:raise ValueError("Storyboard exceeds frame budget")
-            if ("plan" in shot)==("prompt" in shot):raise ValueError("Use exactly one plan or prompt")
+            if sum(k in shot for k in ("plan","prompt","nativeScene"))!=1:raise ValueError("Use exactly one plan, prompt or nativeScene")
+            folder=project/f"shot-{i:03d}";folder.mkdir()
+            native=None
             if "plan" in shot:
                 scene=compile_plan(shot["plan"]);origin="authored_plan"
+            elif "nativeScene" in shot:
+                if scene_root is None:raise ValueError("Native scene root required")
+                scene,native=snapshot(shot["nativeScene"],scene_root,folder);origin="native_scene"
+                if integer(scene["render"],"fps",1,120)!=fps:raise ValueError("Native scene FPS must match production FPS")
+                if frames>integer(scene["render"],"frames",1,10000):raise ValueError("Shot exceeds native timeline")
+                if scene["render"].get("temporalSteps",1)>samples:raise ValueError("Production samples must cover native temporal steps")
             else:
                 if not model_endpoint:raise ValueError("Local model endpoint required for prompts")
                 scene=generate_scene(shot["prompt"],model_endpoint,model_name);origin="local_model_response"
@@ -53,8 +62,7 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
                         for child in value.values():retime(child)
                 elif isinstance(value,list):
                     for child in value:retime(child)
-            retime(scene)
-            folder=project/f"shot-{i:03d}";folder.mkdir()
+            if native is None:retime(scene)
             if audio_enabled:
                 clip=folder/"narration.wav"
                 narration_clip(shot.get("narration",""),clip,sample_boundary(total+frames,fps)-sample_boundary(total,fps),narration_voice,narration_rate)
@@ -64,6 +72,7 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
             concat.append(f"file 'shot-{i:03d}/render/video.mp4'")
             records.append({"shot":i,"origin":origin,"first_frame":total,"frames":frames,
                             "scene":f"shot-{i:03d}/scene.json","scene_sha256":hash_file(path)})
+            if native is not None:records[-1]["native_source"]=native
             if audio_enabled:
                 records[-1]["audio_sha256"]=hash_file(audio_clips[-1])
             total+=frames
@@ -99,6 +108,8 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
             records[i]["render_started_seconds"]=round(started-clock,6)
             records[i]["render_finished_seconds"]=round(finished-clock,6)
             if hash_file(project/records[i]["scene"])!=records[i]["scene_sha256"]:raise RuntimeError("Shot source changed")
+            for asset in records[i].get("native_source",{}).get("assets",[]):
+                if hash_file(jobs[i][2]/asset["packaged"])!=asset["sha256"]:raise RuntimeError("Packaged asset changed")
         overlap=any(max(a[2],b[2])<min(a[3],b[3]) for i,a in enumerate(completed) for b in completed[i+1:])
         listing=project/"concat.txt";listing.write_text("\n".join(concat)+"\n")
         final=project/"video.mp4"
@@ -137,4 +148,4 @@ if __name__=="__main__":
     a=p.parse_args()
     source=Path(a.storyboard)
     if source.stat().st_size>1024*1024:raise ValueError("Storyboard too large")
-    print(assemble(json.loads(source.read_text()),a.output,a.build,a.backend,a.quality,a.cycles,a.width,a.height,a.fps,a.samples,a.model_endpoint,a.model_name,a.narration_voice,a.narration_rate,a.workers))
+    print(assemble(json.loads(source.read_text()),a.output,a.build,a.backend,a.quality,a.cycles,a.width,a.height,a.fps,a.samples,a.model_endpoint,a.model_name,a.narration_voice,a.narration_rate,a.workers,source.resolve().parent))
