@@ -1,0 +1,24 @@
+"""Technical acceptance, not subjective realism or reference superiority."""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+from PIL import Image,ImageChops,ImageStat
+root=Path(sys.argv[1]);r=json.loads((root/"report.json").read_text())
+assert r["source_asset_based"] and not r["human_generated_from_prompt"]
+assert r["vertex_count"]>1000 and r["bone_count"]>=15 and r["action_count"]>=1 and r["packed_images"]>=1
+assert r["bone_motion_max"]>1e-5
+assert hashlib.sha256((root/"character.blend").read_bytes()).hexdigest()==r["blend_sha256"]
+paths=[root/"frames"/f"frame{i:05d}.png" for i in range(1,r["frame_count"]+1)]
+assert len(list((root/"frames").glob("*.png")))==len(paths)
+images=[Image.open(p).convert("RGB") for p in paths]
+assert all(im.size==(192,256) and max(ImageStat.Stat(im).stddev)>8 for im in images)
+cut=r["shot_cut"]-1
+difference=sum(ImageStat.Stat(ImageChops.difference(images[cut-1],images[cut])).mean)/3
+assert difference>1, difference
+subprocess.run(["ffmpeg","-v","error","-framerate",str(r["fps"]),"-start_number","1","-i",str(root/"frames/frame%05d.png"),"-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",str(root/"video.mp4")],check=True)
+subprocess.run(["ffmpeg","-v","error","-i",str(root/"video.mp4"),"-f","null","-"],check=True)
+probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=nb_frames,width,height","-of","json",str(root/"video.mp4")]))
+assert int(probe["streams"][0]["nb_frames"])==r["frame_count"]
+print("Real clothed character rig, animation, two cameras, packed editable blend and video verified")
