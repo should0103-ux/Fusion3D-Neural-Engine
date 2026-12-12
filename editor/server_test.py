@@ -18,6 +18,29 @@ class BridgeTest(unittest.TestCase):
         with self.assertRaises(ValueError): validate_scene(doc)
         doc=sample();doc["render"]["frames"]=10000
         with self.assertRaises(ValueError): validate_scene(doc)
+    def test_deformation_limits(self):
+        doc=sample()
+        mesh={"type":"mesh","vertices":[[0,0,0],[1,0,0],[0,1,0]],"faces":[[0,1,2]],"morphs":[{"delta":[[0,0,0],[0,0,0],[0,.1,0]],"weight":.5}],"rig":{"joints":[{"parent":-1}],"autoWeights":True}}
+        doc["objects"]=[mesh]
+        self.assertEqual(validate_scene(doc)["frames"],2)
+        mesh["faces"]=[[0,1,3]]
+        with self.assertRaises(ValueError):validate_scene(doc)
+        mesh["faces"]=[[0,1,2]]
+        mesh["morphs"][0]["delta"]=[]
+        with self.assertRaises(ValueError):validate_scene(doc)
+        mesh["morphs"]=[]
+        mesh["rig"]["joints"][0]["parent"]=0
+        with self.assertRaises(ValueError):validate_scene(doc)
+        mesh["rig"]["joints"][0]["parent"]=-1
+        mesh["rig"].pop("autoWeights")
+        mesh["rig"]["weights"]=[{"joints":[0],"values":[1]}]*3
+        self.assertEqual(validate_scene(doc)["fps"],12)
+        mesh["rig"]["weights"][0]={"joints":[1],"values":[1]}
+        with self.assertRaises(ValueError):validate_scene(doc)
+        mesh["rig"].pop("weights");mesh["rig"]["autoWeights"]=True
+        mesh["vertices"]=[[0,0,0]]*1000;mesh["rig"]["joints"]=[{"parent":-1}]*128
+        doc["render"]["frames"]=200
+        with self.assertRaisesRegex(ValueError,"Rig evaluation"):validate_scene(doc)
     def test_http_render(self):
         with make_server(sys.argv[1],0) as server:
             worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
