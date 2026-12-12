@@ -101,19 +101,9 @@ inline glm::mat4 bindMatrix(const Json& j){
  for(int c=0;c<4;c++)for(int r=0;r<4;r++)m[c][r]=scalar(j[c*4+r]);
  return m;
 }
-inline Mesh documentDeform(const Mesh& base,const Json& obj,float time){
- Mesh mesh=base;
- if(obj.contains("morphs")){
-  std::vector<MorphTarget> targets;
-  for(const auto& j:obj.at("morphs")){
-   MorphTarget t;t.weight=animatedScalar(j.at("weight"),time);
-   for(const auto& v:j.at("delta"))t.delta.push_back(vector3(v));
-   targets.push_back(std::move(t));
-  }
-  mesh=morphMesh(mesh,targets);
- }
- if(obj.contains("rig")){
-  const auto& rig=obj.at("rig");std::vector<Joint> joints,rest;
+struct EvaluatedRig {std::vector<Joint> joints,rest;};
+inline EvaluatedRig evaluateRig(const Json& rig,float time){
+  std::vector<Joint> joints,rest;
   for(const auto& j:rig.at("joints")){
    Joint bind;bind.parent=j.value("parent",-1);
    bind.translation=glmVector(vector3(j.value("bindTranslation",Json::array({0,0,0}))));
@@ -149,23 +139,28 @@ inline Mesh documentDeform(const Mesh& base,const Json& obj,float time){
     blendPose(joints,pose,weight,mask);
    }
   }
+  if(rig.contains("retarget")){
+   const auto& motion=rig.at("retarget");
+   float weight=animatedScalar(motion.value("weight",Json(1)),time),localTime=time*scalar(motion.value("speed",Json(1)))+scalar(motion.value("offset",Json(0)));
+   if(!std::isfinite(localTime))throw std::invalid_argument("Invalid retarget time");
+   auto layer=joints;std::vector<float> mask(joints.size(),0);
+   for(const auto& channel:motion.at("channels")){
+    int i=channel.at("joint").get<int>();
+    if(i<0||size_t(i)>=joints.size())throw std::invalid_argument("Unknown retarget joint");
+    auto bind=quaternion4(channel.value("sourceBind",Json::array({1,0,0,0})));
+    auto basis=quaternion4(channel.value("basis",Json::array({1,0,0,0})));
+    auto rotation=animatedQuaternion(channel.at("sourceRotation"),localTime);
+    auto delta=glm::normalize(glm::inverse(bind)*rotation);
+    layer[i].rotation=glm::normalize(rest[i].rotation*basis*delta*glm::inverse(basis));
+    mask[i]=scalar(channel.value("mask",Json(1)));
+   }
+   blendPose(joints,layer,weight,mask);
+  }
   auto bindWorld=jointMatrices(rest);
   for(size_t i=0;i<joints.size();i++){
    if(std::abs(glm::determinant(bindWorld[i]))<1e-8f)throw std::invalid_argument("Singular bind transform");
    const auto& j=rig.at("joints")[i];
    joints[i].inverseBind=j.contains("inverseBind")?bindMatrix(j.at("inverseBind")):glm::inverse(bindWorld[i]);
-  }
-  std::vector<Weights> weights;
-  if(!rig.contains("weights")&&rig.value("autoWeights",false))weights=automaticWeights(base,rest,scalar(rig.value("weightFalloff",Json(2))));
-  else for(const auto& j:rig.at("weights")){
-   const auto& ids=j.at("joints");const auto& values=j.at("values");
-   if(!ids.is_array()||!values.is_array()||ids.empty()||ids.size()>4||ids.size()!=values.size())throw std::invalid_argument("Expected 1–4 skin influences");
-   Weights w;w.weight.fill(0);
-   for(size_t i=0;i<ids.size();i++){
-    int id=ids[i].get<int>();if(id<0||size_t(id)>=joints.size())throw std::invalid_argument("Unknown joint");
-    w.joints[i]=unsigned(id);w.weight[i]=scalar(values[i]);
-   }
-   weights.push_back(w);
   }
   if(rig.contains("ik")){
    for(const auto& constraint:rig.at("ik")){
@@ -177,6 +172,34 @@ inline Mesh documentDeform(const Mesh& base,const Json& obj,float time){
     auto solved=joints;solveIK(solved,size_t(tip),size_t(root),target,constraint.value("iterations",24));
     for(size_t j=0;j<joints.size();j++){joints[j].rotation=glm::normalize(glm::slerp(joints[j].rotation,solved[j].rotation,strength));constrainJoint(joints[j]);}
    }
+  }
+ return {std::move(joints),std::move(rest)};
+}
+inline Mesh documentDeform(const Mesh& base,const Json& obj,float time){
+ Mesh mesh=base;
+ if(obj.contains("morphs")){
+  std::vector<MorphTarget> targets;
+  for(const auto& j:obj.at("morphs")){
+   MorphTarget t;t.weight=animatedScalar(j.at("weight"),time);
+   for(const auto& v:j.at("delta"))t.delta.push_back(vector3(v));
+   targets.push_back(std::move(t));
+  }
+  mesh=morphMesh(mesh,targets);
+ }
+ if(obj.contains("rig")){
+  const auto& rig=obj.at("rig");auto evaluated=evaluateRig(rig,time);
+  const auto& joints=evaluated.joints;const auto& rest=evaluated.rest;
+  std::vector<Weights> weights;
+  if(!rig.contains("weights")&&rig.value("autoWeights",false))weights=automaticWeights(base,rest,scalar(rig.value("weightFalloff",Json(2))));
+  else for(const auto& j:rig.at("weights")){
+   const auto& ids=j.at("joints");const auto& values=j.at("values");
+   if(!ids.is_array()||!values.is_array()||ids.empty()||ids.size()>4||ids.size()!=values.size())throw std::invalid_argument("Expected 1–4 skin influences");
+   Weights w;w.weight.fill(0);
+   for(size_t i=0;i<ids.size();i++){
+    int id=ids[i].get<int>();if(id<0||size_t(id)>=joints.size())throw std::invalid_argument("Unknown joint");
+    w.joints[i]=unsigned(id);w.weight[i]=scalar(values[i]);
+   }
+   weights.push_back(w);
   }
   mesh=skinMesh(mesh,weights,jointMatrices(joints));
  }
