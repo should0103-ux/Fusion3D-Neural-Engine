@@ -7,3 +7,6 @@
 - Vulkan: Khronos graphics API, loader and headers; keep component-specific notices.
 - FFmpeg: video export; licensing varies with the configured build. Verify distribution obligations.
 No Blender or Unreal runtime is required. No source from those engines or pretrained video models is integrated yet.
+
+## Embree (optional)
+Upstream RenderKit Embree, Apache-2.0: https://github.com/RenderKit/embree. The build can opt into its CPU triangle intersection kernels via -DFUSION3D_REQUIRE_EMBREE=ON; CI installs the system libembree-dev package. Fusion3D retains its own shading, material, camera and scene pipeline, sphere intersection and native BVH. Native BVH is the default when built without Embree and selectable per RayWorld via preferEmbree=false. No Blender or Unreal runtime is involved. The regression compares hit results and reports a small CPU traversal timing; this is not a production performance benchmark or a GPU integration.
