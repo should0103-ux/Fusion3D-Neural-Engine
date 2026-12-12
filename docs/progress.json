@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "deef8c1f73999559f36c0e1bc5318b30f2a269b3",
+  "as_of_commit": "ae0050782c2b75105ef3f1ee17e3ab93221501a9",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -19,13 +19,13 @@
       "id": "G03",
       "title": "3D asset interchange",
       "score": 1,
-      "evidence": "OBJ/GLB, animation clips, evaluated USD interchange; full format and rig/material fidelity remains"
+      "evidence": "OBJ/GLB, evaluated USD, editable Blender native weighted/rotated rig transfer verified 49004731817; opt-in untinted PNG UV/base color USD package and actual Blender acceptance added, CI 49005220408 pending. Full interchange fidelity remains."
     },
     {
       "id": "G04",
       "title": "PBR textures and materials",
       "score": 1,
-      "evidence": "Imported scalar factors and embedded PNG color, metal, roughness, normal tests; broader maps, formats, sampler/alpha and physical fidelity remain"
+      "evidence": "Native scalar and embedded color/metal/roughness/normal texture tests; opt-in USD untinted sRGB PNG base texture, fixed UV and persistent sidecar support added, actual Blender test pending. Remaining maps, tint/filter/alpha parity and material fidelity remain."
     },
     {
       "id": "G05",
@@ -43,7 +43,7 @@
       "id": "G07",
       "title": "Character rigging, IK, retargeting and motion",
       "score": 1,
-      "evidence": "Native IK rendering passed 48997816879; actual video-mode pose inference (repeated still fixture) and explicit anchor alignment regression passed 48999009821; natural motion remains unverified."
+      "evidence": "Native IK and video pose inference verified. Editable native Blender armature and rotated bind/cubic translation parity passed 49004075762 and 49004731817. Native-style automatic weight transfer for small and synthetic 19-joint rigs added; CI 49004938592 pending. Natural multi-character motion remains open."
     },
     {
       "id": "G08",
@@ -61,7 +61,7 @@
       "id": "G10",
       "title": "Cinematic camera, lighting and timeline",
       "score": 1,
-      "evidence": "Animated optics passed 49002938727; strict framing correction and all-frame lens fit passed 49003630976 and 72-frame narrated character studio passed 49003710804. Complex scene camera collision and continuity remain."
+      "evidence": "Animated optics, framing and extended studio verified; animated camera split preserves all interpolation modes and tangents; native camera XML matrix and lens parity passed 49004617411. Complex camera collision and continuity remain."
     },
     {
       "id": "G11",
@@ -103,13 +103,13 @@
       "id": "G17",
       "title": "Professional unified editor",
       "score": 1,
-      "evidence": "Full camera cut and timeline core tests passed; actual Chromium browser interactions, desktop/mobile layout screenshots and real native MP4 download acceptance added, CI 49004202479 pending. Full professional modeling/rig editing and device acceptance remain."
+      "evidence": "Actual Chromium editor interaction, history, modifiers, keyframes, camera cuts, JSON/MP4 download and mobile viewport emulation passed 49004542465; animated camera split and native matrix parity passed 49004617411. Full professional tools and physical-device acceptance remain."
     },
     {
       "id": "G18",
       "title": "Direct Blender and licensed Unreal integration",
       "score": 1,
-      "evidence": "Actual Blender app, lighting and character studio verified; restricted editable native weighted rig bridge with evaluated vertex parity and reopen acceptance added, CI 49004075762 pending. Full rig/material interchange and licensed Unreal runtime remain."
+      "evidence": "Actual editable native weighted armature transfer passed 49004075762; rotated bind and cubic motion parity passed 49004731817. Automatic weights and opt-in base-texture USD import tests pending. Full rig/material interchange and licensed Unreal runtime remain open."
     },
     {
       "id": "G19",
@@ -166,16 +166,26 @@
     49003630976,
     49003631046,
     49003710878,
-    49003710804
-  ],
-  "pending_runs": [
+    49003710804,
     49004075762,
     49004075746,
     49004202464,
-    49004202479
+    49004461203,
+    49004542432,
+    49004542465,
+    49004617411,
+    49004731817
+  ],
+  "pending_runs": [
+    49004731838,
+    49004938592,
+    49004938488,
+    49005220408,
+    49005220413
   ],
   "failed_runs": [
     48992379379,
-    49002987419
+    49002987419,
+    49004202479
   ]
 }
