@@ -6,7 +6,7 @@ This initial rubric tracks the user's full original scope, not a reduced MVP. Eq
 - 1 point: partial implementation/prototype; production acceptance still open.
 - 2 points: the scoped acceptance of the milestone is verified.
 
-Current at 900f2b0a92722aaca579dc807c233f040c4a6ca3: **19/40 points (47.5% tracked progress; 52.5% remaining score)**. Strict fully accepted milestones: **1/20 (5%)**. Seventeen milestones are partial; two have no qualifying end-to-end implementation.
+Current at f7ded16a42049d6a6d4c098889d4cd178c2c412a: **19/40 points (47.5% tracked progress; 52.5% remaining score)**. Strict fully accepted milestones: **1/20 (5%)**. Seventeen milestones are partial; two have no qualifying end-to-end implementation.
 
 | Gate | Scope | Score / 2 | Evidence and remaining work |
 |---|---|---:|---|
@@ -25,13 +25,13 @@ Current at 900f2b0a92722aaca579dc807c233f040c4a6ca3: **19/40 points (47.5% track
 | G13 | Text-to-scene and storyboard generation | 1 | Bounded local model protocol and editable multi-shot compilation; real model and detailed planning benchmarks remain |
 | G14 | AI video generation and 3D-consistent refinement | 1 | Wan VACE adapter, native masks and synthetic merge; no actual GPU diffusion or consistent geometry generation verification |
 | G15 | Reference video analysis and editable reconstruction | 1 | Cut, optical flow, calibrated camera/SfM/stereo tests; arbitrary real footage reconstruction and fidelity remain |
-| G16 | Persistent world and character continuity | 1 | World library unit and actual pinned multi-shot production jobs passed in 48991271480; full workflow still running at check. Automatic semantic identity management remains open. |
-| G17 | Professional unified editor | 1 | Local browser editor prototype; bounded undo/redo and rollback implemented, tests pending. Complete modeling, timeline, rig tools and device workflow remain. |
-| G18 | Direct Blender and licensed Unreal integration | 1 | Actual Blender 4.5.3 import, editable blend reopen, camera motion and Cycles renders passed (48990851737). Native rigs/lights and Unreal runtime remain open. |
+| G16 | Persistent world and character continuity | 1 | World registry and full engine/production CI 48991271480 passed. Automatic semantic identity management remains open. |
+| G17 | Professional unified editor | 1 | Local browser editor prototype; Undo/redo CI 48991693418 passed; keyframe retiming, deletion and interpolation independent-tools job 48992233516 passed. Complete modeling, timeline, rig tools and device workflow remain. |
+| G18 | Direct Blender and licensed Unreal integration | 1 | Actual Blender 4.5.3 import, editable blend reopen, camera motion and Cycles renders passed (48990851737). Optional evaluated point-light USD transfer implemented, actual Blender lighting CI 48992379379 pending. Native rigs, radiometric fidelity and Unreal runtime remain open. |
 | G19 | Editable multi-shot audio/video delivery | 2 | Actual editable native/GLB packages, concurrent CPU render, narration, MP4 and Hindi/English subtitle tests verified (48990243178) |
 | G20 | Final quality, stability and performance acceptance | 0 | No representative original realistic human production benchmark, comparative quality validation, physical GPU or device acceptance |
 
-Verified current material/renderer tests: [engine and parallel production jobs](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879997), [actual standalone Cycles](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879991), [OIDN](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879993). Subtitle integration run 48990243178 passed. Actual Blender application workflow passed (48990851737). World production and independent-tools jobs passed (48991271480); remaining engine job running.
+Verified current material/renderer tests: [engine and parallel production jobs](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879997), [actual standalone Cycles](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879991), [OIDN](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879993). Subtitle integration run 48990243178 passed. Actual Blender application workflow passed (48990851737). World CI 48991271480 and editor history CI 48991693418 passed. New timeline independent-tools job passed (48992233516), full workflow pending. Lighting CI 48992379379 queued.
 
 ## Scope protection
 The final goal remains an independent editable Fusion3D core plus reuse/integration of Blender technology (including Cycles and optional Blender application interchange), licensed Unreal Engine integration through supported interfaces, and real AI video generation. Preserve existing capabilities and acceptance gates. Direct application integration is not equivalent to having compiled standalone Cycles or exported USD. Full software quality and superiority to any reference are unverified; use original scenes and authorized benchmark material. No proprietary source redistribution or unsupported licensing assumptions.
