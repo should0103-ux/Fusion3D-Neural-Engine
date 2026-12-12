@@ -20,7 +20,7 @@ def read_frame(path):
     matrix=floats(root.find("transform").get("matrix"),16)
     groups={}
     if root.findall("shader/image_texture"):raise ValueError("USD texture transfer not supported yet")
-    shaders={s.get("name"):s.find("principled_bsdf").attrib for s in root.findall("shader")}
+    shaders={s.get("name"):s.find("principled_bsdf").attrib for s in root.findall("shader") if s.find("principled_bsdf") is not None}
     if any(float(s.get("subsurface_weight",0))>0 for s in shaders.values()):raise ValueError("USD preview subsurface transfer not supported yet")
     for item in root.findall("state"):
         name=item.get("shader");mesh=item.find("mesh")

@@ -26,5 +26,8 @@ for root in (first,last):
         e=[b[k]-a[k] for k in range(3)];f=[c[k]-a[k] for k in range(3)]
         n=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]]
         assert sum(n[k]*a[k] for k in range(3))>0,"Inward or degenerate sphere triangle"
-    assert all(light.get("radius") is not None for light in root.findall("transform/light"))
+    lamps=root.findall("transform/state/light")
+    assert lamps and all(light.get("radius") is not None for light in lamps)
+    assert all(s.get("shader")=="fusion_lamp" for s in root.findall("transform/state") if s.find("light") is not None)
+    assert root.find("shader[@name='fusion_lamp']/emission").get("strength")=="1"
 assert first.find("transform").get("matrix")!=last.find("transform").get("matrix")

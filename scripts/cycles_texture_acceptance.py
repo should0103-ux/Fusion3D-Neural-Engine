@@ -40,6 +40,8 @@ def main(renderer,out,cycles=None):
     assert node.get("space")=="tangent" and node.get("convention")=="opengl" and node.get("strength")=="1"
     assert normal_root.find("shader/image_texture").get("colorspace")=="data"
     assert any(c.get("to")=="p normal" for c in normal_root.findall("shader/connect"))
+    assert normal_root.find("shader[@name='fusion_lamp']/emission") is not None
+    assert normal_root.find("transform/state/light") is not None
     sphere_scene=json.loads(json.dumps(scene))
     sphere_scene["objects"]=[{"type":"sphere","name":"Textured sphere","position":[0,0,0],"radius":1,"material":{"albedo":[1,1,1],"colorMap":"base.png"}}]
     sphere_path=out/"sphere-scene.json";sphere_path.write_text(json.dumps(sphere_scene))
@@ -80,6 +82,16 @@ def main(renderer,out,cycles=None):
         neutral_path=out/"neutral-scene.json";neutral_path.write_text(json.dumps(normal_scene))
         run(normal_path,out/"normal-render",renderer,cycles)
         run(neutral_path,out/"neutral-render",renderer,cycles)
+        # Isolate the point-light contribution from the environment.
+        dark_scene=json.loads(json.dumps(normal_scene))
+        dark_scene["light"]["power"]=[0,0,0]
+        dark_path=out/"dark-scene.json";dark_path.write_text(json.dumps(dark_scene))
+        run(dark_path,out/"dark-render",renderer,cycles)
+        with Image.open(out/"neutral-render/frame00000.png") as lit,Image.open(out/"dark-render/frame00000.png") as dark:
+            lit_mean=ImageStat.Stat(lit.convert("RGB").crop((70,48,122,80))).mean
+            dark_mean=ImageStat.Stat(dark.convert("RGB").crop((70,48,122,80))).mean
+            assert sum(lit_mean)/3>sum(dark_mean)/3+5,(lit_mean,dark_mean)
+            print("Actual point light contribution",lit_mean,dark_mean)
         with Image.open(out/"normal-render/frame00000.png") as a,Image.open(out/"neutral-render/frame00000.png") as b:
             delta=ImageStat.Stat(ImageChops.difference(a.convert("RGB").crop((70,48,122,80)),b.convert("RGB").crop((70,48,122,80)))).mean
             assert max(delta)>2,delta

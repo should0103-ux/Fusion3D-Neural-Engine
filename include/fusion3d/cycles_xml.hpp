@@ -26,7 +26,9 @@ inline void writeCyclesXML(std::ostream& os,const DocumentFrame& frame,int w,int
  os<<"<camera width=\""<<w<<"\" height=\""<<h<<"\" type=\"perspective\" fov=\""<<fov<<"\" aperturesize=\""<<camera.apertureRadius<<"\" focaldistance=\""<<camera.focusDistance<<"\" />\n</transform>\n";
  auto ambient=times(plus(world.environmentHorizon,world.environmentZenith),.5f*world.environmentStrength);
  os<<"<background><background name=\"bg\" color=\""<<vec(ambient)<<"\" strength=\"1\"/><connect from=\"bg background\" to=\"output surface\"/></background>\n";
- auto light=[&](const PointLight& l){os<<"<transform translate=\""<<vec(l.position)<<"\"><light light_type=\"point\" strength=\""<<vec(l.power)<<"\" radius=\""<<l.radius<<"\"/></transform>\n";};
+ // The upstream XML reader otherwise binds default_surface to lamps, which emits no light.
+ os<<"<shader name=\"fusion_lamp\"><emission name=\"emit\" color=\"1 1 1\" strength=\"1\"/><connect from=\"emit emission\" to=\"output surface\"/></shader>\n";
+ auto light=[&](const PointLight& l){os<<"<transform translate=\""<<vec(l.position)<<"\"><state shader=\"fusion_lamp\"><light light_type=\"point\" strength=\""<<vec(l.power)<<"\" radius=\""<<l.radius<<"\"/></state></transform>\n";};
  light(world.light);for(auto& l:world.additionalLights)light(l);
  // Group triangle soup by material, with identical vertex coordinates retained.
  struct Group{Surface material;std::vector<V3> vertices,normals;std::vector<std::array<float,2>> uv;std::array<std::string,4> maps;bool smooth=false;};
