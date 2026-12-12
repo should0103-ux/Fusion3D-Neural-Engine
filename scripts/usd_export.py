@@ -97,6 +97,8 @@ def export(scene,output,renderer,first=0,last=0,include_lights=False,include_bas
         root=UsdGeom.Xform.Define(stage,"/Fusion3D");stage.SetDefaultPrim(root.GetPrim())
         cam=UsdGeom.Camera.Define(stage,"/Fusion3D/Camera")
         camera_op=cam.AddTransformOp()
+        # Explicit clipping range in stage units: avoid importer-dependent defaults.
+        cam.GetClippingRangeAttr().Set(Gf.Vec2f(.001,10000))
         reference=None
         objects={}
         light_objects=[]
@@ -145,6 +147,7 @@ def export(scene,output,renderer,first=0,last=0,include_lights=False,include_bas
                     material=UsdShade.Material.Define(stage,"/Fusion3D/Materials/"+name)
                     shader=UsdShade.Shader.Define(stage,str(material.GetPath())+"/Surface")
                     shader.CreateIdAttr("UsdPreviewSurface")
+                    shader.CreateOutput("surface",Sdf.ValueTypeNames.Token)
                     material.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(),"surface")
                     UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(material)
                     if "_base_texture" in mat:
