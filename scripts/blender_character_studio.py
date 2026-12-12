@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 import bpy
 from mathutils import Vector
+from bpy_extras.object_utils import world_to_camera_view
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -102,8 +103,20 @@ def main():
     scene.render.filepath="//frames/frame"
     bpy.ops.wm.save_as_mainfile(filepath=str(out/"character.blend"))
     (out/"frames").mkdir()
+    framing=[]
     for frame in range(1,a.frames+1):
-        scene.frame_set(frame);scene.render.filepath=str(out/"frames"/f"frame{frame:05d}.png")
+        scene.frame_set(frame)
+        graph=bpy.context.evaluated_depsgraph_get()
+        projected=[]
+        for mesh in meshes:
+            evaluated=mesh.evaluated_get(graph)
+            projected.extend(world_to_camera_view(scene,scene.camera,evaluated.matrix_world @ Vector(v)) for v in evaluated.bound_box)
+        if not projected or not all(math.isfinite(x) for v in projected for x in v) or min(v.z for v in projected)<=0:
+            raise RuntimeError("Character behind camera or invalid projection")
+        bounds=[min(v.x for v in projected),min(v.y for v in projected),max(v.x for v in projected),max(v.y for v in projected)]
+        framing.append({"frame":frame,"camera":scene.camera.name,"normalized_bounds":bounds,
+                        "height_fraction":bounds[3]-bounds[1],"width_fraction":bounds[2]-bounds[0]})
+        scene.render.filepath=str(out/"frames"/f"frame{frame:05d}.png")
         bpy.ops.render.render(write_still=True)
     if sha(source)!=original:raise RuntimeError("Input modified")
     report={"schema":"fusion3d.character_studio.v1","source_sha256":original,"blend_sha256":sha(out/"character.blend"),
@@ -111,7 +124,7 @@ def main():
             "armature_count":len(rigs),"bone_count":sum(len(o.data.bones) for o in rigs),"action_count":len(bpy.data.actions),
             "material_count":len(bpy.data.materials),"packed_images":sum(bool(i.packed_file) for i in bpy.data.images),
             "frame_count":a.frames,"fps":24,"shot_cut":split,"bone_motion_max":motion,
-            "cinematic_camera_motion":a.cinematic,"camera_states":states,
+            "cinematic_camera_motion":a.cinematic,"camera_states":states,"projected_character_bounds":framing,
             "source_asset_based":True,"human_generated_from_prompt":False,"visual_quality_human_reviewed":False}
     (out/"report.json").write_text(json.dumps(report,indent=2))
 if __name__=="__main__":main()
