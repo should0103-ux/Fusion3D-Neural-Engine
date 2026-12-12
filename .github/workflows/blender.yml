@@ -7,6 +7,9 @@ on:
       - 'scripts/blender_bridge.py'
       - 'scripts/blender_acceptance.py'
       - 'scripts/blender_character*.py'
+      - 'scripts/blender_studio_delivery.py'
+      - 'scripts/production_audio.py'
+      - 'scripts/production_captions.py'
       - 'scripts/usd_export.py'
       - 'include/fusion3d/cycles_xml.hpp'
 permissions:
@@ -56,7 +59,7 @@ jobs:
         run: |
           blender-4.5.3-linux-x64/blender -b blender-output/scene.blend --python-exit-code 1 --python-expr "import bpy; assert len([o for o in bpy.context.scene.objects if o.type == 'MESH']) == 2; assert bpy.context.scene.camera is not None"
       - name: Install video encoder
-        run: sudo apt-get install -y ffmpeg
+        run: sudo apt-get install -y ffmpeg espeak-ng
       - name: Download separately licensed clothed character
         run: |
           curl --fail --location --retry 3 'https://www.innerscene.com/api/library/idle-standing-sam-3d-person-animated-1f9f1217/download' -o sam.glb
@@ -66,6 +69,12 @@ jobs:
           blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_character_studio.py -- sam.glb character-studio --cinematic
           python scripts/blender_character_acceptance.py character-studio --require-cinematic
           blender-4.5.3-linux-x64/blender -b character-studio/character.blend --python-exit-code 1 --python-expr "import bpy; assert any(o.type == 'ARMATURE' for o in bpy.context.scene.objects); assert len(bpy.context.scene.timeline_markers) == 2; assert bpy.data.actions; s=bpy.context.scene; s.frame_set(1); a=s.camera.location.copy(); s.frame_set(8); assert (s.camera.location-a).length > 0.001; assert s.camera.data.dof.use_dof"
+      - name: Render extended original character sequence and deliver synchronized audio
+        run: |
+          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_character_studio.py -- sam.glb character-extended --cinematic --frames 72 --samples 8
+          python scripts/blender_character_acceptance.py character-extended --require-cinematic
+          printf '%s\n' '[{"narration":"Meet Sam.","caption":"Meet Sam."},{"narration":"A new angle.","caption":"A new angle."}]' > studio-script.json
+          python scripts/blender_studio_delivery.py character-extended studio-script.json character-delivery
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -76,5 +85,9 @@ jobs:
             interchange-lit.usda
             blender-lit/
             character-studio/
+            character-extended/report.json
+            character-extended/character.blend
+            character-extended/video.mp4
+            character-delivery/
           retention-days: 7
           if-no-files-found: error
