@@ -34,6 +34,9 @@ def main():
     scene.camera=cameras[0]
     texture_images=[];texture_links=[]
     if a.require_base_texture:
+        # Experimental local preview clipping only; do not change established USD camera import.
+        scene.camera.data.clip_start=.01
+        scene.camera.data.clip_end=1000
         for mesh in meshes:
             for material in mesh.data.materials:
                 if not material or not material.use_nodes:continue
@@ -88,13 +91,21 @@ def main():
     scene.frame_set(first)
     if a.require_base_texture:
         # Diagnostic only: isolate imported texture from lighting without modifying the saved blend.
-        for material,node,socket in texture_links:
-            tree=material.node_tree
-            emission=tree.nodes.new("ShaderNodeEmission");tree.links.new(socket,emission.inputs["Color"])
-            for output in [n for n in tree.nodes if n.type=="OUTPUT_MATERIAL" and n.is_active_output]:
-                tree.links.new(emission.outputs["Emission"],output.inputs["Surface"])
-        scene.render.filepath=str(out/"texture-emission-diagnostic.png")
-        bpy.ops.render.render(write_still=True)
+        restore=[]
+        try:
+            for material,node,socket in texture_links:
+                tree=material.node_tree
+                emission=tree.nodes.new("ShaderNodeEmission");tree.links.new(socket,emission.inputs["Color"])
+                for output in [n for n in tree.nodes if n.type=="OUTPUT_MATERIAL" and n.is_active_output]:
+                    previous=[l.from_socket for l in output.inputs["Surface"].links]
+                    restore.append((tree,emission,output,previous))
+                    tree.links.new(emission.outputs["Emission"],output.inputs["Surface"])
+            scene.render.filepath=str(out/"texture-emission-diagnostic.png")
+            bpy.ops.render.render(write_still=True)
+        finally:
+            for tree,emission,output,previous in reversed(restore):
+                if emission.name in tree.nodes:tree.nodes.remove(emission)
+                for socket in previous:tree.links.new(socket,output.inputs["Surface"])
     light_data=[{"name":o.name,"type":o.data.type,"energy":o.data.energy,"color":list(o.data.color),"position":list(o.matrix_world.translation)} for o in imported_lights]
     if a.verify_light_contribution:
         if not imported_lights:raise RuntimeError("No imported lights to verify")
