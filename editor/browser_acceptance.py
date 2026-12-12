@@ -70,6 +70,23 @@ try:
         result=json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=width,height,nb_frames","-of","json",str(out/"preview.mp4")]))
         assert result["streams"]==[{"width":96,"height":96,"nb_frames":"24"}],result
         subprocess.run(["ffmpeg","-v","error","-i",str(out/"preview.mp4"),"-f","null","-"],check=True,timeout=60)
+        morph_fixture=json.loads(json.dumps(fixture))
+        morph_fixture["objects"]=[{"type":"mesh","name":"Morph panel","vertices":[[-1,-1,0],[1,-1,0],[0,1,0]],"faces":[[0,1,2]],"morphs":[{"name":"Raise","delta":[[0,0,0],[0,0,0],[0,.5,0]],"weight":0}]}]
+        page.locator("#file").set_input_files({"name":"morph.json","mimeType":"application/json","buffer":json.dumps(morph_fixture).encode()})
+        expect(page.locator("#message")).to_contain_text("Scene loaded")
+        expect(page.locator("#morphSelect option")).to_have_count(1)
+        seek(.25);edit("#morphWeight",.75)
+        page.locator("#trackSelect").select_option("morph:weight")
+        expect(page.locator("#trackKey option")).to_have_count(2)
+        page.locator("#undo").click()
+        expect(page.locator("#morphWeight")).to_have_value("0")
+        page.locator("#redo").click()
+        expect(page.locator("#morphWeight")).to_have_value("0.75")
+        with page.expect_download() as morph_download:
+            page.locator("#save").click()
+        morph_download.value.save_as(str(out/"morph-edited.json"))
+        morph_doc=json.loads((out/"morph-edited.json").read_text())
+        assert morph_doc["objects"][0]["morphs"][0]["weight"]["keys"][-1]=={"time":.25,"value":.75}
         page.set_viewport_size({"width":390,"height":844})
         expect(page.locator("#save")).to_be_visible()
         page.screenshot(path=str(out/"mobile.png"),full_page=True)
@@ -77,5 +94,5 @@ try:
         browser.close()
 finally:
     server.shutdown();server.server_close();thread.join(timeout=5)
-(out/"report.json").write_text(json.dumps({"actual_chromium":True,"native_render":True,"json_export":True,"undo_redo":True,"camera_cut_editing":True,"mobile_layout_screenshot":True,"physical_mobile_device_test":False},indent=2))
+(out/"report.json").write_text(json.dumps({"actual_chromium":True,"native_render":True,"json_export":True,"undo_redo":True,"camera_cut_editing":True,"morph_weight_editing":True,"mobile_layout_screenshot":True,"physical_mobile_device_test":False},indent=2))
 print("Actual browser editing, JSON roundtrip, camera cuts and native MP4 verified")
