@@ -62,7 +62,10 @@ def generate(image, checkout, model, output, python=sys.executable, device="cpu"
         cmd=[python,str(checkout/"run.py"),str(image),"--device",device,"--pretrained-model-name-or-path",str(model),
              "--mc-resolution",str(resolution),"--output-dir",str(raw),"--model-save-format","obj",
              "--bake-texture","--texture-resolution",str(texture_size),"--chunk-size","4096"]
-        if prepared:cmd.append('--no-remove-bg')
+        # Upstream creates numbered folders only during background removal.
+        if prepared:
+            (raw/'0').mkdir(parents=True)
+            cmd.append('--no-remove-bg')
         subprocess.run(cmd,cwd=checkout,check=True,timeout=timeout)
         mesh=raw/"0"/"mesh.obj";texture=raw/"0"/"texture.png"
         lo,hi=mesh_bounds(mesh)

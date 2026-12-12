@@ -210,4 +210,5 @@ jobs:
           python3 scripts/fusion_render_test.py
           python3 scripts/humanoid_bind_test.py
           python3 scripts/pose_landmarks_test.py
+          /usr/bin/python3 scripts/pose_registration_test.py
           /usr/bin/python3 scripts/neural_depth_test.py

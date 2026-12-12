@@ -1,0 +1,3 @@
+# Pose-to-mesh registration
+
+scripts/pose_registration.py fits a least-squares positive uniform scale, proper rotation and translation from four or more named noncoplanar mesh-local anchors. It rejects degenerate or inconsistent configurations and records alignment residuals. Run python scripts/pose_registration.py pose-report.json mesh-anchors.json scene.json "Character" rigged.json . It preserves the source scene and refuses existing rigs. The anchors must be supplied in the mesh's local coordinate system and correspond to the same pose. This is not automatic anchor detection, nonrigid fitting, neutral pose recovery or evidence of correct human anatomy. Synthetic numerical tests verify exact transform recovery and rejection.

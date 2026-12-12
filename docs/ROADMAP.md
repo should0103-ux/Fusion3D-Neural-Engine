@@ -47,3 +47,5 @@ Actual neural depth surface video export passed in both native backends (run 489
 19-joint landmark-driven humanoid binding added with native automatic weighting. This requires supplied mesh-local landmarks and is not fully automatic human rig discovery.
 
 Optional neural pose candidate detection added (33 estimated points to 19 named joints); actual model test and mesh alignment remain pending.
+
+Pose-to-mesh similarity alignment with supplied noncoplanar correspondences, residual rejection, proper rotation and editable binding implemented. Automatic correspondence detection and neutral pose fitting still open.

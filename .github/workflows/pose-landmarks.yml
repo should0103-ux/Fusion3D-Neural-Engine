@@ -21,7 +21,7 @@ jobs:
         run: |
           curl --fail --location --retry 2 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task -o pose.task
           curl --fail --location --retry 2 https://storage.googleapis.com/mediapipe-assets/pose.jpg -o pose.jpg
-      - run: python scripts/pose_landmarks.py pose.jpg pose-report.json --minimum-confidence 0.25
+      - run: python scripts/pose_landmarks.py pose.jpg pose.task pose-report.json --minimum-confidence 0.25
       - uses: actions/upload-artifact@v4
         with:
           name: pose-candidate-skeleton
