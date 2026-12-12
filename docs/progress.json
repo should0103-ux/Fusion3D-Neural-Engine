@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "d2c178f2a71ae39e54dac333cad0f161b7c70934",
+  "as_of_commit": "3ce77e1a8caecd8c9d77866a06a03f55490ecb44",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -61,7 +61,7 @@
       "id": "G10",
       "title": "Cinematic camera, lighting and timeline",
       "score": 1,
-      "evidence": "Native camera/cuts/focus and Blender two-shot character sequence verified; editable dolly, zoom, DOF and projected per-frame framing checks added, CI 49002987419 pending; full continuity and collision remain open."
+      "evidence": "Animated dolly/zoom/DOF passed 49002938727. Strict geometric framing failed frame 15 in 49002987419. Added per-shot lens fit across all frames using final aspect ratio, retaining original margin checks; retry pending."
     },
     {
       "id": "G11",
@@ -115,13 +115,13 @@
       "id": "G19",
       "title": "Editable multi-shot audio/video delivery",
       "score": 2,
-      "evidence": "Actual editable native/GLB packages, concurrent CPU render, narration, MP4 and Hindi/English subtitle tests verified (48990243178)."
+      "evidence": "Actual editable native/GLB packages, concurrent CPU render, narration, MP4 and Hindi/English subtitle tests verified (48990243178). Optional Blender studio synchronized local narration and subtitle mux with decoded frame invariance checks implemented; extended 72-frame acceptance pending."
     },
     {
       "id": "G20",
       "title": "Final quality, stability and performance acceptance",
       "score": 1,
-      "evidence": "First actual technical original two-shot clothed human-asset studio benchmark passed 49000958386 (editable rig and animation, packed blend reopen, Cycles frames and MP4). Partial quality acceptance only; short imported idle clip, no subjective realism comparison, physical GPU benchmark or production/device stability. New animated optics and per-frame framing CI 49002987419 pending."
+      "evidence": "First actual technical original two-shot clothed human-asset studio benchmark passed 49000958386 (editable rig and animation, packed blend reopen, Cycles frames and MP4). Partial quality acceptance only; short imported idle clip, no subjective realism comparison, physical GPU benchmark or production/device stability. New animated optics and per-frame framing CI 49002987419 pending. Animated optics passed, strict framing failure identified; auto-fit correction and extended voiced character studio test queued 49003710804. Subjective quality unverified."
     }
   ],
   "points": 20,
@@ -159,15 +159,19 @@
     48999009821,
     48999015565,
     49000958386,
-    49000958272
-  ],
-  "pending_runs": [
+    49000958272,
     49002938727,
     49002938685,
-    49002987419,
     49002987436
   ],
+  "pending_runs": [
+    49003630976,
+    49003631046,
+    49003710878,
+    49003710804
+  ],
   "failed_runs": [
-    48992379379
+    48992379379,
+    49002987419
   ]
 }
