@@ -37,6 +37,12 @@ def main():
         # Experimental local preview clipping only; do not change established USD camera import.
         scene.camera.data.clip_start=.01
         scene.camera.data.clip_end=1000
+        # Normalize imported optical units without changing focal/sensor ratio.
+        # The USD importer may use very large lens and sensor values for meter stages.
+        camera=scene.camera.data
+        if camera.type=="PERSP" and camera.sensor_width>100:
+            factor=36/camera.sensor_width
+            camera.lens*=factor;camera.sensor_width*=factor;camera.sensor_height*=factor
         for mesh in meshes:
             for material in mesh.data.materials:
                 if not material or not material.use_nodes:continue
@@ -83,7 +89,7 @@ def main():
             p=[world_to_camera_view(scene,scene.camera,evaluated.matrix_world@Vector(v)) for v in evaluated.bound_box]
             diagnostics[mesh.name]={"projected_bounds":[min(v.x for v in p),min(v.y for v in p),max(v.x for v in p),max(v.y for v in p)],
                 "min_camera_depth":min(v.z for v in p),"uv_layers":[layer.name for layer in mesh.data.uv_layers]}
-        print("Texture import diagnostics:",json.dumps({"camera":list(scene.camera.matrix_world.translation),"lens":scene.camera.data.lens,"clip_start":scene.camera.data.clip_start,"clip_end":scene.camera.data.clip_end,"meshes":diagnostics}),flush=True)
+        print("Texture import diagnostics:",json.dumps({"camera":list(scene.camera.matrix_world.translation),"lens":scene.camera.data.lens,"sensor_width":scene.camera.data.sensor_width,"sensor_height":scene.camera.data.sensor_height,"clip_start":scene.camera.data.clip_start,"clip_end":scene.camera.data.clip_end,"meshes":diagnostics}),flush=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(out/"scene.blend"))
     for i in sorted({first,last}):
         scene.frame_set(i);scene.render.filepath=str(out/f"frame{i:05d}.png")
