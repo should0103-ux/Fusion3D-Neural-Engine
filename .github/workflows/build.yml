@@ -59,6 +59,10 @@ jobs:
         run: |
           ffmpeg -hide_banner -loglevel error -framerate 24 -i build/layered-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-layered-motion.mp4
           ffmpeg -v error -i fusion-layered-motion.mp4 -f null -
+      - name: Export pinned fabric motion
+        run: |
+          ffmpeg -hide_banner -loglevel error -framerate 24 -i build/cloth-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-cloth.mp4
+          ffmpeg -v error -i fusion-cloth.mp4 -f null -
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -76,5 +80,6 @@ jobs:
             fusion-cinematic-motion.mp4
             fusion-shutter.mp4
             fusion-layered-motion.mp4
+            fusion-cloth.mp4
           retention-days: 7
           if-no-files-found: error
