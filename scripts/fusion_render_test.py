@@ -38,4 +38,15 @@ class RenderSettingsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/"data";p.write_bytes(b"fusion"*200000)
             self.assertEqual(hash_file(p),hashlib.sha256(p.read_bytes()).hexdigest())
+class CaptionTimingTest(unittest.TestCase):
+    def test_decoded_cues(self):
+        from production_captions import write_captions, verify_decoded_captions
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"captions.srt"
+            cues=write_captions([{"caption":"Same"},{"caption":"Same"}],[{"first_frame":0,"frames":7},{"first_frame":7,"frames":5}],24,p)
+            decoded=p.read_text()
+            verify_decoded_captions(decoded,cues)
+            with self.assertRaisesRegex(RuntimeError,"timing"):verify_decoded_captions(decoded.replace("00:00:00,292","00:00:00,300"),cues)
+            with self.assertRaisesRegex(RuntimeError,"text"):verify_decoded_captions(decoded.replace("Same","Same extra",1),cues)
+            with self.assertRaisesRegex(RuntimeError,"count"):verify_decoded_captions(decoded.split("\\n\\n")[0],cues)
 if __name__=="__main__":unittest.main()
