@@ -8,7 +8,7 @@ FusionDocumentRender accepts a JSON scene and output directory. See assets/scene
 - Explicit rig: parent-first joints with optional bindTranslation, bindRotation, bindScale, inverseBind (16 column-major numbers); pose translation, rotation and scale can be animated. Weights are one entry per vertex, 1–4 joint indices and corresponding nonnegative values.
 - Morphs: per-vertex deltas and animated weights; applied before skinning. Explicit deformation of imported meshes currently requires one mesh part and matching vertex order.
 - Lens blur is sampled with a thin-lens model and requires sufficient samples to reduce noise.
-Limitations: rig data is manually specified, not automatically extracted from FBX/glTF; facial expressions need authored morph shapes. CPU path tracing uses simplified materials, not a production renderer. No AI generation yet.
+Limitations: explicit editable rig data is manually specified; imported clips can be played through the separate Assimp animation adapter; facial expressions need authored morph shapes. CPU path tracing uses simplified materials, not a production renderer. No AI generation yet.
 
 ## Ray traced texture maps
 Materials optionally accept colorMap, roughnessMap and metallicMap with PNG paths relative to the scene file. Color maps multiply the albedo after sRGB decoding; roughness and metallic maps use the red channel and multiply the scalar parameter. Inline meshes accept one UV pair per vertex, imported meshes use UV channel zero, quads have default UVs and spheres use spherical projection. Nearest-neighbor repeat sampling is used. Maps are explicit; automatic material discovery and full PBR remain pending.
@@ -18,3 +18,6 @@ Materials accept normalMap (tangent-space PNG, linear channels), normalStrength 
 
 ## Browser editor
 Serve the repository locally using python3 -m http.server 8000 --bind 127.0.0.1, then open /editor/. The editor opens and saves native scene JSON, supports adding spheres, editing selected objects, camera lens settings, animation keyframes and timeline playback. Preview is a simplified canvas visualization; native rendering still uses FusionDocumentRender. Imported models are represented by placeholders. The editor does not upload files or start renders, and relative mesh/texture assets must be kept with the scene.
+
+## Imported animation clips
+A mesh with asset and clip (zero-based index) uses the cached Assimp animation adapter. clipSpeed, clipOffset (seconds) and loop control playback. Node transformations and weighted bone deformation are evaluated for each frame. The original test glTF fixture is assets/scenes/skinned-test.gltf. This does not automatically rig unrigged characters or convert imported skeletons into manually editable joint channels. Imported morph animation, multiple skinned instances with independent skeletons, and combining clips with explicit rig overrides are not supported yet.
