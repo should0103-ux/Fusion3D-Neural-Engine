@@ -23,7 +23,7 @@ inline std::vector<RGB> renderTemporal(const std::vector<float>& times,int w,int
   auto f=evaluate(times[i]);int n=samples/int(times.size())+(i<size_t(samples%int(times.size()))?1:0);
   auto p=rayImageLinear(f.world,f.camera,w,h,n,workers,1042u+unsigned(i)*2654435761u);
   if(sum.empty())sum.resize(p.size());
-  for(size_t j=0;j<p.size();j++)sum[j]=plus(sum[j],times.empty()?V3{}:fusion3d::times(p[j],float(n)/samples));
+  for(size_t j=0;j<p.size();j++)sum[j]=plus(sum[j],fusion3d::times(p[j],float(n)/samples));
  }
  return toneMap(sum);
 }
