@@ -76,6 +76,35 @@ inline float solveIK(std::vector<Joint>& joints,size_t tip,size_t root,glm::vec3
  return glm::length(position(poseMatrices(joints)[tip])-target);
 }
 struct Weights{std::array<unsigned,4> joints{};std::array<float,4> weight{1,0,0,0};};
+// Heuristic distance-based binding against rest-pose bone segments.
+inline std::vector<Weights> automaticWeights(const Mesh& mesh,const std::vector<Joint>& rest,float falloff=2.f){
+ if(rest.empty()||rest.size()>1024||!std::isfinite(falloff)||falloff<1||falloff>8)throw std::invalid_argument("Invalid automatic binding settings");
+ auto world=poseMatrices(rest);
+ std::vector<std::pair<glm::vec3,glm::vec3>> segments;
+ for(size_t i=0;i<rest.size();i++){
+  auto end=glm::vec3(world[i][3]);auto start=rest[i].parent<0?end:glm::vec3(world[rest[i].parent][3]);
+  segments.push_back({start,end});
+ }
+ std::vector<Weights> out;out.reserve(mesh.vertices.size());
+ for(auto v:mesh.vertices){
+  glm::vec3 p(v.x,v.y,v.z);
+  std::vector<std::pair<float,unsigned>> ranked;ranked.reserve(rest.size());
+  for(size_t i=0;i<segments.size();i++){
+   auto [a,b]=segments[i];auto d=b-a;float len=glm::dot(d,d);
+   float t=len>1e-12f?std::clamp(glm::dot(p-a,d)/len,0.f,1.f):0.f;
+   float distance=glm::length(p-a-t*d);
+   if(!std::isfinite(distance))throw std::invalid_argument("Invalid bind geometry");
+   ranked.emplace_back(distance,unsigned(i));
+  }
+  size_t count=std::min(size_t(4),ranked.size());std::partial_sort(ranked.begin(),ranked.begin()+count,ranked.end());
+  Weights w;w.weight.fill(0);float sum=0;
+  float nearest=std::max(.0001f,ranked[0].first);
+  for(size_t j=0;j<count;j++){w.joints[j]=ranked[j].second;w.weight[j]=std::pow(nearest/std::max(.0001f,ranked[j].first),falloff);sum+=w.weight[j];}
+  for(auto& x:w.weight)x/=sum;
+  out.push_back(w);
+ }
+ return out;
+}
 inline Mesh skinMesh(const Mesh& original,const std::vector<Weights>& weights,const std::vector<glm::mat4>& matrices){
  if(original.vertices.size()!=weights.size())throw std::invalid_argument("Skin weight count");
  Mesh out=original;
