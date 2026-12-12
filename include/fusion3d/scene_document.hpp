@@ -230,6 +230,27 @@ inline Mesh documentInlineMesh(const Json& obj){
  if(m.vertices.empty()||m.faces.empty())throw std::invalid_argument("Empty inline mesh");
  return m;
 }
+inline Transform objectTransform(const Json& obj,float time){
+ Transform transform;
+ auto p=animatedVector(obj.value("position",Json::array({0,0,0})),time),r=animatedVector(obj.value("rotation",Json::array({0,0,0})),time),s=animatedVector(obj.value("scale",Json::array({1,1,1})),time);
+ transform.position={p.x,p.y,p.z};transform.rotation={r.x,r.y,r.z};transform.scale={s.x,s.y,s.z};
+ return transform;
+}
+inline Mesh attachMesh(Mesh mesh,const Transform& local,const Json& attachment,const Json& doc,float time){
+ auto name=attachment.at("object").get<std::string>();const Json* parent=nullptr;
+ for(const auto& obj:doc.at("objects"))if(obj.value("name",std::string{})==name){
+  if(parent)throw std::invalid_argument("Ambiguous attachment object");parent=&obj;
+ }
+ if(!parent||parent->at("type")!="mesh"||!parent->contains("rig")||parent->contains("attachment"))throw std::invalid_argument("Attachment requires a named explicit rig mesh");
+ auto pose=evaluateRig(parent->at("rig"),time);auto matrices=poseMatrices(pose.joints);
+ int joint=attachment.at("joint").get<int>();if(joint<0||size_t(joint)>=matrices.size())throw std::invalid_argument("Invalid attachment joint");
+ auto parentTransform=objectTransform(*parent,time);
+ for(auto& vertex:mesh.vertices){
+  auto p=transformed(vertex,local);auto q=matrices[joint]*glm::vec4(p.x,p.y,p.z,1);
+  vertex=transformed({q.x,q.y,q.z},parentTransform);
+ }
+ return mesh;
+}
 struct DocumentFrame{RayWorld world;CinematicCamera camera;};
 struct DocumentMeshPart{Mesh mesh;V3 albedo{.8f,.8f,.8f};};
 using MeshResolver=std::function<const std::vector<DocumentMeshPart>&(const std::string&)>;
@@ -314,7 +335,9 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
    auto p=animatedVector(obj.value("position",Json::array({0,0,0})),time),r=animatedVector(obj.value("rotation",Json::array({0,0,0})),time),s=animatedVector(obj.value("scale",Json::array({1,1,1})),time);
    transform.position={p.x,p.y,p.z};transform.rotation={r.x,r.y,r.z};transform.scale={s.x,s.y,s.z};
    material.smooth=true;
-   frame.world.addMesh(hairMesh(strands,settings,time),transform,material);
+   auto mesh=hairMesh(strands,settings,time);
+   if(obj.contains("attachment"))frame.world.addMesh(attachMesh(std::move(mesh),transform,obj.at("attachment"),doc,time),Transform{},material);
+   else frame.world.addMesh(mesh,transform,material);
   }else if(kind=="mesh"){
 
    Transform transform;
