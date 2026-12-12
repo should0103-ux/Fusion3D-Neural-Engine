@@ -11,7 +11,8 @@
 int main(int argc,char** argv){
  using namespace fusion3d;
  try{
-  std::string selected;bool mask=argc>1&&std::string(argv[1])=="--mask-object";
+  std::string selected;bool coverage=argc>1&&std::string(argv[1])=="--mask-coverage";
+  bool mask=coverage||(argc>1&&std::string(argv[1])=="--mask-object");
   if(mask){if(argc<3||std::string(argv[2]).empty())throw std::invalid_argument("Missing selection name");selected=argv[2];argc-=2;argv+=2;}
   bool cycles=!mask&&argc>1&&std::string(argv[1])=="--cycles-xml";
   if(cycles){--argc;++argv;}
@@ -30,7 +31,7 @@ int main(int argc,char** argv){
   if(shutter<0||shutter>1||temporal<1||temporal>64||temporal>samples)throw std::invalid_argument("Invalid temporal render settings");
   size_t selectedId=0;
   if(mask){
-   if(shutter>0&&temporal>1)throw std::invalid_argument("Selection mask requires no temporal motion blur");
+   if(!coverage&&shutter>0&&temporal>1)throw std::invalid_argument("Selection mask requires no temporal motion blur");
    size_t id=0;for(const auto& obj:doc.at("objects")){++id;if(obj.value("name",std::string{})==selected){if(selectedId)throw std::invalid_argument("Ambiguous selection name");selectedId=id;}}
    if(!selectedId)throw std::invalid_argument("Selection object not found");
   }
@@ -83,9 +84,16 @@ int main(int argc,char** argv){
   std::filesystem::path dir=argv[2];std::filesystem::create_directories(dir);
   for(int i=first;i<=last;i++){
    if(mask){
-    auto frame=documentFrame(doc,float(i)/fps*speed,resolve,textures,animated);
     char name[32];std::snprintf(name,sizeof name,"mask%05d.png",i);
-    saveSelectionPNG((dir/name).string(),w,h,selectionMask(frame,w,h,selectedId));continue;
+    if(coverage){
+     int maskSamples=settings.value("maskSamples",16);
+     auto pixels=coverageMask(shutterTimes(doc,i,fps,speed,shutter,temporal),w,h,selectedId,maskSamples,[&](float t){return documentFrame(doc,t,resolve,textures,animated);});
+     saveSelectionPNG((dir/name).string(),w,h,pixels);
+    }else{
+     auto frame=documentFrame(doc,float(i)/fps*speed,resolve,textures,animated);
+     saveSelectionPNG((dir/name).string(),w,h,selectionMask(frame,w,h,selectedId));
+    }
+    continue;
    }
    if(cycles){
     char name[32];std::snprintf(name,sizeof name,"frame%05d.xml",i);

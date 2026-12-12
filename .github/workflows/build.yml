@@ -13,6 +13,7 @@ jobs:
         run: |
           /usr/bin/python3 scripts/selection_mask_acceptance.py build/FusionDocumentRender assets/scenes/selection-mask.json build/selection-masks
           /usr/bin/python3 scripts/selected_refinement_acceptance.py build/FusionDocumentRender assets/scenes/selection-mask.json build/selected-refinement
+          /usr/bin/python3 scripts/coverage_mask_acceptance.py build/FusionDocumentRender assets/scenes/selection-mask.json build/coverage-masks
       - name: Verify standalone Cycles XML bridge
         run: |
           build/FusionDocumentRender --cycles-xml assets/scenes/cycles-study.json build/cycles-xml 0 11
@@ -198,6 +199,7 @@ jobs:
             build/selection-masks/mask*.png
             build/selection-masks/composite*.png
             build/selected-refinement/inputs/manifest.json
+            build/coverage-masks/blur/mask00002.png
           retention-days: 7
           if-no-files-found: error
 

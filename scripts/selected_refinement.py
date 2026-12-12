@@ -10,7 +10,7 @@ from video_refine import prepare
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
-def prepare_project(scene,output,object_name,renderer,first=0,count=17):
+def prepare_project(scene,output,object_name,renderer,first=0,count=17,coverage=False):
     scene=Path(scene).resolve(strict=True);output=Path(output).resolve()
     renderer=Path(renderer).resolve(strict=True)
     if output.exists():raise FileExistsError("Choose new output directory")
@@ -26,7 +26,7 @@ def prepare_project(scene,output,object_name,renderer,first=0,count=17):
         work=Path(tmp)/"delivery";work.mkdir()
         native=work/"frames";masks=work/"masks"
         last=first+count-1
-        subprocess.run([str(renderer),"--mask-object",object_name,str(scene),str(masks),str(first),str(last)],check=True,timeout=600)
+        subprocess.run([str(renderer),"--mask-coverage" if coverage else "--mask-object",object_name,str(scene),str(masks),str(first),str(last)],check=True,timeout=600)
         subprocess.run([str(renderer),str(scene),str(native),str(first),str(last)],check=True,timeout=600)
         # Normalize local segment numbering without overwriting original scene or external frames.
         for directory,prefix,suffix in ((native,"frame","ppm"),(masks,"mask","png")):
@@ -41,7 +41,7 @@ def prepare_project(scene,output,object_name,renderer,first=0,count=17):
                 "frames":[{"local_frame":i,"source_frame":first+i,
                            "frame_sha256":digest(native/f"frame{i:05d}.ppm"),"mask_sha256":digest(masks/f"mask{i:05d}.png"),
                            "selected_pixels":int(m.histogram()[255])} for i,m in enumerate(mask_images)],
-                "actual_diffusion_execution":False,"mask_mode":"pixel-center first visible surface"}
+                "actual_diffusion_execution":False,"mask_mode":"sampled shutter and lens first-hit union" if coverage else "pixel-center first visible surface"}
         (work/"manifest.json").write_text(json.dumps(report,indent=2))
         if output.exists():raise FileExistsError("Output exists")
         work.rename(output)
@@ -50,5 +50,5 @@ def prepare_project(scene,output,object_name,renderer,first=0,count=17):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("scene");p.add_argument("object_name");p.add_argument("output")
-    p.add_argument("--renderer",default="build/FusionDocumentRender");p.add_argument("--first",type=int,default=0);p.add_argument("--count",type=int,default=17)
-    a=p.parse_args();print(prepare_project(a.scene,a.output,a.object_name,a.renderer,a.first,a.count))
+    p.add_argument("--renderer",default="build/FusionDocumentRender");p.add_argument("--first",type=int,default=0);p.add_argument("--count",type=int,default=17);p.add_argument("--coverage",action="store_true")
+    a=p.parse_args();print(prepare_project(a.scene,a.output,a.object_name,a.renderer,a.first,a.count,a.coverage))
