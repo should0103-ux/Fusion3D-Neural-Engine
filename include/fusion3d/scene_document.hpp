@@ -146,7 +146,8 @@ inline Mesh documentDeform(const Mesh& base,const Json& obj,float time){
    joints[i].inverseBind=j.contains("inverseBind")?bindMatrix(j.at("inverseBind")):glm::inverse(bindWorld[i]);
   }
   std::vector<Weights> weights;
-  for(const auto& j:rig.at("weights")){
+  if(!rig.contains("weights")&&rig.value("autoWeights",false))weights=automaticWeights(base,rest,scalar(rig.value("weightFalloff",Json(2))));
+  else for(const auto& j:rig.at("weights")){
    const auto& ids=j.at("joints");const auto& values=j.at("values");
    if(!ids.is_array()||!values.is_array()||ids.empty()||ids.size()>4||ids.size()!=values.size())throw std::invalid_argument("Expected 1–4 skin influences");
    Weights w;w.weight.fill(0);
@@ -204,6 +205,16 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
  }
  const auto& cam=*active;
  frame.camera.position=animatedVector(cam.at("position"),cameraTime);frame.camera.target=animatedVector(cam.at("target"),cameraTime);frame.camera.verticalFov=animatedScalar(cam.value("fov",Json(60)),cameraTime);
+ if(cam.contains("trackObject")){
+  auto name=cam.at("trackObject").get<std::string>();const Json* subject=nullptr;
+  for(const auto& obj:doc.at("objects"))if(obj.value("name",std::string{})==name){
+   if(subject)throw std::invalid_argument("Ambiguous camera tracking subject");subject=&obj;
+  }
+  if(!subject||subject->at("type")=="quad")throw std::invalid_argument("Camera tracking subject unavailable");
+  auto center=animatedVector(subject->value("position",Json::array({0,0,0})),time);
+  frame.camera.target=plus(center,animatedVector(cam.value("trackOffset",Json::array({0,0,0})),cameraTime));
+  if(cam.contains("followOffset"))frame.camera.position=plus(center,animatedVector(cam.at("followOffset"),cameraTime));
+ }
  frame.camera.up=animatedVector(cam.value("up",Json::array({0,1,0})),cameraTime);
  float roll=animatedScalar(cam.value("roll",Json(0)),cameraTime);
  auto forward=unit(sub(frame.camera.target,frame.camera.position));
@@ -211,6 +222,7 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
  frame.camera.up=plus(times(vertical,std::cos(roll)),times(right,std::sin(roll)));
  frame.camera.apertureRadius=animatedScalar(cam.value("apertureRadius",Json(0)),cameraTime);
  frame.camera.focusDistance=animatedScalar(cam.value("focusDistance",Json(5)),cameraTime);
+ if(cam.value("autoFocus",false)){auto d=sub(frame.camera.target,frame.camera.position);frame.camera.focusDistance=std::sqrt(dot(d,d));}
  auto readLight=[&](const Json& l){
   PointLight light;light.position=animatedVector(l.at("position"),time);light.power=animatedVector(l.at("power"),time);
   light.radius=animatedScalar(l.value("radius",Json(0)),time);
