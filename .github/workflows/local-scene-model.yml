@@ -6,6 +6,8 @@ on:
       - 'scripts/local_scene_model*.py'
       - '.github/workflows/local-scene-model.yml'
       - 'editor/ai_scene.py'
+      - 'scripts/production.py'
+      - 'scripts/model_production_acceptance.py'
 permissions:
   contents: read
 jobs:
@@ -35,9 +37,13 @@ jobs:
         run: |
           python scripts/fusion_render.py model-scene/scene.json model-scene/render --quality quick
           ffmpeg -v error -i model-scene/render/video.mp4 -f null -
+      - name: Verify actual multi-shot prompt production
+        run: python scripts/model_production_acceptance.py model-production build
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: actual-model-editable-scene
-          path: model-scene/
+          path: |
+            model-scene/
+            model-production/
           retention-days: 7
