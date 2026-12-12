@@ -1,4 +1,4 @@
-import {clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera} from "./scene.mjs";
+import {clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera,cameraPose,transformVertex} from "./scene.mjs";
 const el=id=>document.getElementById(id),canvas=el("preview"),ctx=canvas.getContext("2d");
 let scene=defaultScene(),selected=0,playing=false,start=0,handle=0;
 const time=()=>Number(el("time").value), duration=()=>Math.max(0,(scene.render.frames-1)/scene.render.fps);
@@ -9,7 +9,7 @@ const unit=a=>{let l=Math.hypot(...a);return l>1e-8?a.map(x=>x/l):[0,0,0];};
 function draw(){
  const w=canvas.width,h=canvas.height,t=sceneTime(),{camera:c,time:ct}=activeCamera(scene,t);
  ctx.fillStyle="#252f42";ctx.fillRect(0,0,w,h);
- const eye=sample(c.position,ct,[0,1,-5]),target=sample(c.target,ct,[0,0,0]),forward=unit(sub(target,eye)),baseRight=unit(cross(sample(c.up,ct,[0,1,0]),forward)),baseUp=cross(forward,baseRight),roll=sample(c.roll,ct,0),
+ const {position:eye,target}=cameraPose(scene,t),forward=unit(sub(target,eye)),baseRight=unit(cross(sample(c.up,ct,[0,1,0]),forward)),baseUp=cross(forward,baseRight),roll=sample(c.roll,ct,0),
  right=baseRight.map((x,i)=>x*Math.cos(roll)-baseUp[i]*Math.sin(roll)),up=baseUp.map((x,i)=>x*Math.cos(roll)+baseRight[i]*Math.sin(roll));
  const focal=h/2/Math.tan(sample(c.fov,ct,55)*Math.PI/360);
  function project(p){let q=sub(p,eye),z=dot(q,forward);return z>.05?[w/2+focal*dot(q,right)/z,h/2-focal*dot(q,up)/z,z]:null;}
@@ -18,7 +18,18 @@ function draw(){
   const ob=scene.objects[i],p=sample(ob.position,t,[0,0,0]),color=linearHex(sample(ob.material?.albedo,t,[.6,.6,.6]).map(v=>Math.max(0,Math.min(1,v))));
   if(ob.type==="sphere"){let q=project(p);if(q)items.push({q,rad:Math.max(2,focal*ob.radius/q[2]),i,color});}
   else if(ob.type==="quad"&&Array.isArray(ob.vertices)){const pts=ob.vertices.map(project);if(pts.every(Boolean))items.push({q:pts[0],pts,i,color});}
-  else{let q=project(p);if(q)items.push({q,rad:25,i,color,placeholder:true});}
+  else if(ob.type==="mesh"&&Array.isArray(ob.vertices)&&Array.isArray(ob.faces)&&ob.faces.length<=20000){
+   const rotation=sample(ob.rotation,t,[0,0,0]),scale=sample(ob.scale,t,[1,1,1]);
+   const world=ob.vertices.map(v=>transformVertex(v,p,rotation,scale)),projected=world.map(project);
+   for(const face of ob.faces){
+    const pts=face.map(j=>projected[j]);if(pts.length!==3||!pts.every(Boolean))continue;
+    const q=[0,1,2].map(k=>pts.reduce((sum,v)=>sum+v[k],0)/3);
+    const n=unit(cross(sub(world[face[1]],world[face[0]]),sub(world[face[2]],world[face[0]])));
+    const shade=.3+.7*Math.abs(dot(n,unit([-.4,.8,-.5])));
+    const rgb=sample(ob.material?.albedo,t,[.6,.6,.6]).map(v=>Math.max(0,Math.min(1,v*shade)));
+    items.push({q,pts,i,color:linearHex(rgb)});
+   }
+  }else{let q=project(p);if(q)items.push({q,rad:25,i,color,placeholder:true});}
  }
  items.sort((a,b)=>b.q[2]-a.q[2]);
  for(const a of items){
@@ -40,8 +51,10 @@ function sync(){
  el("metal").value=sample(mat.metallic,t,0);el("rough").value=sample(mat.roughness,t,.5);
  for(const id of ["color","metal","rough","remove"])el(id).disabled=!ob;
  el("position").querySelectorAll("input").forEach(e=>e.disabled=!ob||ob.type==="quad");
- setVec("camera",sample(cam.position,ct,[0,1,-5]));
- el("fov").value=sample(cam.fov,ct,55);el("focus").value=sample(cam.focusDistance,ct,5);el("aperture").value=sample(cam.apertureRadius,ct,0);
+ const pose=cameraPose(scene,t);setVec("camera",pose.position);
+ el("camera").querySelectorAll("input").forEach(e=>e.disabled=cam.followOffset!==undefined);
+ el("focus").disabled=!!cam.autoFocus;
+ el("fov").value=sample(cam.fov,ct,55);el("focus").value=pose.focusDistance;el("aperture").value=sample(cam.apertureRadius,ct,0);
  for(const id of ["width","height","fps","frames","samples"])el(id).value=scene.render[id];
  draw();
 }
