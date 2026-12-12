@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "f7ded16a42049d6a6d4c098889d4cd178c2c412a",
+  "as_of_commit": "ed7ca384558560a0020a7d540647a576f95a0",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -103,13 +103,13 @@
       "id": "G17",
       "title": "Professional unified editor",
       "score": 1,
-      "evidence": "Undo/redo CI 48991693418 passed; keyframe retiming, deletion and interpolation independent-tools job 48992233516 passed; professional editor and complete browser interaction acceptance remain open"
+      "evidence": "Full timeline CI 48992233516 passed; camera cut insertion, removal and static split controls committed, tests pending. Full editor acceptance remains open."
     },
     {
       "id": "G18",
       "title": "Direct Blender and licensed Unreal integration",
       "score": 1,
-      "evidence": "Actual Blender app CI 48990851737 passed; opt-in point light USD export/import implemented, new Blender CI 48992379379 pending; native rig and Unreal runtime remain open"
+      "evidence": "Actual Blender app CI 48990851737 passed; lighting import rendered but contrast threshold failed in 48992379379. Explicit calibration and light contribution test queued in 48997532282; native rigs and Unreal runtime remain open."
     },
     {
       "id": "G19",
@@ -142,11 +142,15 @@
     48990851737,
     48990851688,
     48991271480,
-    48991693418
+    48991693418,
+    48992233516,
+    48992379423
   ],
   "pending_runs": [
-    48992233516,
-    48992379379,
-    48992379423
+    48997532282,
+    48997532291
+  ],
+  "failed_runs": [
+    48992379379
   ]
 }
