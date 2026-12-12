@@ -6,7 +6,9 @@ export function sample(value,t,fallback){
  if(!keys.length)return clone(fallback);
  if(t<=keys[0].time)return clone(keys[0].value);
  for(let i=1;i<keys.length;i++)if(t<=keys[i].time){
-  const a=keys[i-1],b=keys[i],u=(t-a.time)/(b.time-a.time);
+  const a=keys[i-1],b=keys[i];let u=(t-a.time)/(b.time-a.time);
+  if(a.interpolation==="step")u=u>=1?1:0;
+  else if(a.interpolation==="smooth")u=u*u*(3-2*u);
   return Array.isArray(a.value)?a.value.map((x,j)=>x+(b.value[j]-x)*u):a.value+(b.value-a.value)*u;
  }
  return clone(keys.at(-1).value);
@@ -16,7 +18,7 @@ export function setTrack(old,t,value,animate,fallback){
  const keys=Array.isArray(old?.keys)?clone(old.keys):[{time:0,value:sample(old,0,fallback)}];
  const time=Math.round(t*10000)/10000;
  const i=keys.findIndex(k=>Math.abs(k.time-time)<1e-8);
- if(i>=0)keys[i]={time,value:clone(value)};else keys.push({time,value:clone(value)});
+ if(i>=0)keys[i]={...keys[i],time,value:clone(value)};else keys.push({time,value:clone(value)});
  keys.sort((a,b)=>a.time-b.time);return {keys};
 }
 export function defaultScene(){return {
@@ -34,3 +36,8 @@ export function validate(doc){
 }
 export function linearHex(a){return "#"+a.map(v=>Math.round(255*(v<=.0031308?12.92*v:1.055*Math.pow(Math.max(0,v),1/2.4)-.055)).toString(16).padStart(2,"0")).join("");}
 export function hexLinear(h){return [1,3,5].map(i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);});}
+
+export function activeCamera(scene,t){
+ const shot=scene.shots?.find(s=>t>=s.start&&t<s.end);
+ return shot?{camera:shot.camera,time:t-shot.start}:{camera:scene.camera,time:t};
+}
