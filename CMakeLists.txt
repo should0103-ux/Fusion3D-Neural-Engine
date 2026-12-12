@@ -232,3 +232,5 @@ if(FUSION3D_REQUIRE_EMBREE)
   target_link_libraries(RetargetAttachmentTest PRIVATE embree)
 endif()
 add_test(NAME RetargetAndJointAttachment COMMAND RetargetAttachmentTest)
+
+add_test(NAME AttachedMotionVideo COMMAND FusionDocumentRender ${CMAKE_SOURCE_DIR}/assets/scenes/attached-motion.json attached-frames)
