@@ -9,10 +9,16 @@
 int main(int argc,char** argv){
  using namespace fusion3d;
  try{
-  if(argc!=3)throw std::invalid_argument("Usage: FusionDocumentRender scene.json output-directory");
+  if(argc!=3&&argc!=5)throw std::invalid_argument("Usage: FusionDocumentRender scene.json output-directory [firstFrame lastFrameInclusive]");
   std::ifstream file(argv[1]);if(!file)throw std::runtime_error("Scene file not found");Json doc;file>>doc;
   auto& settings=doc.at("render");int w=settings.at("width").get<int>(),h=settings.at("height").get<int>(),fps=settings.at("fps").get<int>(),count=settings.at("frames").get<int>(),samples=settings.at("samples").get<int>();
   if(fps<1||fps>120||count<1||count>10000)throw std::invalid_argument("Timeline settings");
+  int first=0,last=count-1;
+  if(argc==5){
+   auto index=[](const char* value){size_t used=0;std::string s(value);int n=std::stoi(s,&used);if(used!=s.size())throw std::invalid_argument("Invalid frame index");return n;};
+   first=index(argv[3]);last=index(argv[4]);
+   if(first<0||last<first||last>=count)throw std::invalid_argument("Frame range outside timeline");
+  }
   float speed=scalar(settings.value("motionSpeed",Json(1)));if(speed<0||speed>100)throw std::invalid_argument("Motion speed");
   const auto root=std::filesystem::canonical(std::filesystem::path(argv[1])).parent_path();
   std::map<std::filesystem::path,std::vector<DocumentMeshPart>> cache;
@@ -58,10 +64,10 @@ int main(int argc,char** argv){
   };
 #endif
   std::filesystem::path dir=argv[2];std::filesystem::create_directories(dir);
-  for(int i=0;i<count;i++){
+  for(int i=first;i<=last;i++){
    auto frame=documentFrame(doc,float(i)/fps*speed,resolve,textures,animated);auto pixels=rayImage(frame.world,frame.camera,w,h,samples);
    char name[32];std::snprintf(name,sizeof name,"frame%05d.ppm",i);saveRayImage((dir/name).string(),w,h,pixels);
   }
-  std::cout<<"Rendered "<<count<<" frames\n";
+  std::cout<<"Rendered "<<(last-first+1)<<" frames\n";
  }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
