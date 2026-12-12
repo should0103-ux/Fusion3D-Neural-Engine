@@ -12,3 +12,6 @@ assert.equal(sample({keys:[{time:0,value:0,interpolation:"smooth"},{time:2,value
 scene.shots=[{start:1,end:2,camera:{position:[3,0,-5]}}];
 assert.equal(activeCamera(scene,1.5).time,.5);
 assert.equal(activeCamera(scene,2).camera,scene.camera);
+
+assert.equal(sample({keys:[{time:0,value:0,interpolation:"cubic",outTangent:4},{time:2,value:2}]},1,0),2);
+assert.deepEqual(sample({keys:[{time:0,value:[0,0,-5],interpolation:"cubic",outTangent:[4,0,0]},{time:2,value:[2,0,-5]}]},1,[0,0,0]),[2,0,-5]);
