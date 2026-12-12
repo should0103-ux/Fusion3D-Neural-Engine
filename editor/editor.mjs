@@ -9,7 +9,8 @@ const unit=a=>{let l=Math.hypot(...a);return l>1e-8?a.map(x=>x/l):[0,0,0];};
 function draw(){
  const w=canvas.width,h=canvas.height,t=sceneTime(),{camera:c,time:ct}=activeCamera(scene,t);
  ctx.fillStyle="#252f42";ctx.fillRect(0,0,w,h);
- const eye=sample(c.position,ct,[0,1,-5]),target=sample(c.target,ct,[0,0,0]),forward=unit(sub(target,eye)),right=unit(cross([0,1,0],forward)),up=cross(forward,right);
+ const eye=sample(c.position,ct,[0,1,-5]),target=sample(c.target,ct,[0,0,0]),forward=unit(sub(target,eye)),baseRight=unit(cross(sample(c.up,ct,[0,1,0]),forward)),baseUp=cross(forward,baseRight),roll=sample(c.roll,ct,0),
+ right=baseRight.map((x,i)=>x*Math.cos(roll)-baseUp[i]*Math.sin(roll)),up=baseUp.map((x,i)=>x*Math.cos(roll)+baseRight[i]*Math.sin(roll));
  const focal=h/2/Math.tan(sample(c.fov,ct,55)*Math.PI/360);
  function project(p){let q=sub(p,eye),z=dot(q,forward);return z>.05?[w/2+focal*dot(q,right)/z,h/2-focal*dot(q,up)/z,z]:null;}
  const items=[];
