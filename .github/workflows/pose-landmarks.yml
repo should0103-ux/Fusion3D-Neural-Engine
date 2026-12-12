@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'scripts/pose_landmarks.py'
+      - 'scripts/pose_video*.py'
       - '.github/workflows/pose-landmarks.yml'
 permissions:
   contents: read
@@ -22,9 +23,16 @@ jobs:
           curl --fail --location --retry 2 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task -o pose.task
           curl --fail --location --retry 2 https://storage.googleapis.com/mediapipe-assets/pose.jpg -o pose.jpg
       - run: python scripts/pose_landmarks.py pose.jpg pose.task pose-report.json --minimum-confidence 0.25
+      - name: Verify actual video-mode pose inference and track mapping
+        run: |
+          python -c "import cv2; im=cv2.imread('pose.jpg'); h,w=im.shape[:2]; out=cv2.VideoWriter('pose-fixture.avi',cv2.VideoWriter_fourcc(*'MJPG'),12,(w,h)); assert out.isOpened(); [out.write(im) for _ in range(4)]; out.release()"
+          python scripts/pose_video.py capture pose-fixture.avi pose.task pose-video-report.json --minimum 0.25
+          python scripts/pose_video_test.py pose-video-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: pose-candidate-skeleton
-          path: pose-report.json
+          path: |
+            pose-report.json
+            pose-video-report.json
           if-no-files-found: error
           retention-days: 7
