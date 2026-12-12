@@ -275,4 +275,5 @@ jobs:
           python3 scripts/limb_motion_test.py
           python3 scripts/pose_landmarks_test.py
           /usr/bin/python3 scripts/pose_registration_test.py
+          /usr/bin/python3 scripts/pose_video_test.py
           /usr/bin/python3 scripts/neural_depth_test.py
