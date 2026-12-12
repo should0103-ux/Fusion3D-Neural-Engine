@@ -6,28 +6,28 @@ This initial rubric tracks the user's full original scope, not a reduced MVP. Eq
 - 1 point: partial implementation/prototype; production acceptance still open.
 - 2 points: the scoped acceptance of the milestone is verified.
 
-Current at deef8c1f73999559f36c0e1bc5318b30f2a269b3: **20/40 points (50% tracked progress; 50% remaining score)**. Strict fully accepted milestones: **1/20 (5%)**. Eighteen milestones are partial; one has no qualifying end-to-end implementation. G20 moves from 0 to 1 because the first technical human-asset studio sequence actually passed; full cinematic quality acceptance is not complete.
+Current at ae0050782c2b75105ef3f1ee17e3ab93221501a9: **20/40 points (50% tracked progress; 50% remaining score)**. Strict fully accepted milestones: **1/20 (5%)**. Eighteen milestones are partial; one has no qualifying end-to-end implementation. G20 moves from 0 to 1 because the first technical human-asset studio sequence actually passed; full cinematic quality acceptance is not complete.
 
 | Gate | Scope | Score / 2 | Evidence and remaining work |
 |---|---|---:|---|
 | G01 | Native engine and resource management | 1 | C++ scene engine and CPU acceleration tests; production memory/resource lifecycle benchmarks remain |
 | G02 | Editable geometry and mesh modeling | 1 | Mesh editing, modifiers, transforms; full modeling, sculpting and reversible per-frame editing remain |
-| G03 | 3D asset interchange | 1 | OBJ/GLB, animation clips, evaluated USD interchange; full format and rig/material fidelity remains |
-| G04 | PBR textures and materials | 1 | Imported scalar factors and embedded PNG color, metal, roughness, normal tests; broader maps, formats, sampler/alpha and physical fidelity remain |
+| G03 | 3D asset interchange | 1 | OBJ/GLB, evaluated USD, editable Blender native weighted/rotated rig transfer verified 49004731817; opt-in untinted PNG UV/base color USD package and actual Blender acceptance added, CI 49005220408 pending. Full interchange fidelity remains. |
+| G04 | PBR textures and materials | 1 | Native scalar and embedded color/metal/roughness/normal texture tests; opt-in USD untinted sRGB PNG base texture, fixed UV and persistent sidecar support added, actual Blender test pending. Remaining maps, tint/filter/alpha parity and material fidelity remain. |
 | G05 | Photorealistic CPU and Cycles rendering | 1 | Actual standalone Cycles and CPU rendering verified; production-grade complex scenes and consistency remain |
 | G06 | Real-time GPU rendering and acceleration | 1 | Vulkan compute and BVH verified on available runners; physical GPU optimization, resource management and parity remain |
-| G07 | Character rigging, IK, retargeting and motion | 1 | Native rigs and clips verified; actual editable IK limb-motion render passed 48997816879; actual video-mode pose inference (repeated still) and anchor alignment regression passed 48999009821; complex multi-character motion remains |
+| G07 | Character rigging, IK, retargeting and motion | 1 | Native IK and video pose inference verified. Editable native Blender armature and rotated bind/cubic translation parity passed 49004075762 and 49004731817. Native-style automatic weight transfer for small and synthetic 19-joint rigs added; CI 49004938592 pending. Natural multi-character motion remains open. |
 | G08 | Facial expression and speech animation | 1 | MediaPipe/Rhubarb actual tests and neural Piper narration with native MP4 passed 48998901129; realistic face rig and lip-sync accuracy remain |
 | G09 | Physics, cloth and hair | 1 | Bullet, cloth and hair foundations; robust collision, self-collision, high-quality dynamics remain |
-| G10 | Cinematic camera, lighting and timeline | 1 | Animated optics and strict auto-framing passed 49003630976; extended voiced studio passed 49003710804. Complex camera collision and continuity remain. |
+| G10 | Cinematic camera, lighting and timeline | 1 | Animated optics, framing and extended studio verified; animated camera split preserves all interpolation modes and tangents; native camera XML matrix and lens parity passed 49004617411. Complex camera collision and continuity remain. |
 | G11 | AI image-to-editable-3D and reconstruction | 1 | Actual TripoSR and relative-depth inference; multi-view/detail/generalization benchmarks remain |
 | G12 | Realistic human character generation | 0 | Existing clothed rigged human asset import/render passed 49000958386; automatic human mesh, skin, hair and rig creation remain unverified |
 | G13 | Text-to-scene and storyboard generation | 1 | Bounded local model protocol and editable multi-shot compilation; actual Qwen2.5 CPU red-sphere inference and render passed 48998059445; actual multi-shot model integration CI 48998487623 passed; detailed planning benchmarks remain |
 | G14 | AI video generation and 3D-consistent refinement | 1 | Wan VACE adapter, native masks and synthetic merge; no actual GPU diffusion or consistent geometry generation verification |
 | G15 | Reference video analysis and editable reconstruction | 1 | Cut, optical flow, calibrated camera/SfM/stereo tests; arbitrary real footage reconstruction and fidelity remain |
 | G16 | Persistent world and character continuity | 1 | World registry and full engine/production CI 48991271480 passed. Single-object identity full CI 48998154973 passed; grouped body/hair identity full CI 48998571223 passed. Automatic semantic identity management remains open. |
-| G17 | Professional unified editor | 1 | Core editor tests passed; actual Chromium editing, JSON roundtrip and native video test added, CI 49004202479 pending. Full professional tools and device acceptance remain. |
-| G18 | Direct Blender and licensed Unreal integration | 1 | Actual Blender app, lighting and character studio verified; restricted editable native rig transfer and evaluated vertex parity test added, CI 49004075762 pending. Full rig/material interchange and licensed Unreal runtime remain. |
+| G17 | Professional unified editor | 1 | Actual Chromium editor interaction, history, modifiers, keyframes, camera cuts, JSON/MP4 download and mobile viewport emulation passed 49004542465; animated camera split and native matrix parity passed 49004617411. Full professional tools and physical-device acceptance remain. |
+| G18 | Direct Blender and licensed Unreal integration | 1 | Actual editable native weighted armature transfer passed 49004075762; rotated bind and cubic motion parity passed 49004731817. Automatic weights and opt-in base-texture USD import tests pending. Full rig/material interchange and licensed Unreal runtime remain open. |
 | G19 | Editable multi-shot audio/video delivery | 2 | Native editable multi-shot audio/video tests passed; actual 72-frame Blender character studio with narration/captions and unchanged decoded video frames passed 49003710804. |
 | G20 | Final quality, stability and performance acceptance | 1 | Technical human-asset studio passed 49000958386, strict framing correction passed 49003630976 and extended narrated studio passed 49003710804. Subjective quality, physical GPU and device stability remain open. |
 
@@ -39,3 +39,5 @@ The final goal remains an independent editable Fusion3D core plus reuse/integrat
 Blender studio delivery now supports exact shot-aligned local narration and editable captions with decoded frame-hash equality, source integrity and output timing checks. Extended 72-frame actual character acceptance is pending. No score change.
 
 Latest verification: framing 49003630976, extended studio 49003710804 and engines 49003631046/49003710878 passed. New editable native rig bridge 49004075762 and actual Chromium editor 49004202479 pending. Score remains 20/40 (50%).
+
+Latest verification: native skeleton transfer 49004075762, rotated bind/cubic motion 49004731817, actual Chromium editor 49004461203/49004542465, animated native camera parity 49004617411, and engine 49004075746/49004202464/49004542432 passed. Browser setup failure 49004202479 corrected by Ubuntu 24.04 runner pin. Automatic weight transfer and textured USD package acceptance are pending (49004938592 and 49005220408). Score remains 20/40 (50%).
