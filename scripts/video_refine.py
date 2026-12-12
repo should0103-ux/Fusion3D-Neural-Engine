@@ -55,6 +55,8 @@ def refine(frame_dir,mask_dir,model,output,prompt,count=17,fps=24,steps=25,seed=
         raise ValueError("Invalid refinement settings")
     output=Path(output).resolve()
     if output.exists():raise FileExistsError("Choose new output")
+    input_files=[Path(frame_dir)/f"frame{i:05d}.ppm" for i in range(count)]+[Path(mask_dir)/f"mask{i:05d}.png" for i in range(count)]
+    hashes=[hashlib.sha256(p.read_bytes()).hexdigest() for p in input_files]
     frames,masks=prepare(frame_dir,mask_dir,count)
     generated=run_model(model,frames,masks,prompt,steps,seed)
     final=composite(frames,generated,masks)
@@ -64,9 +66,10 @@ def refine(frame_dir,mask_dir,model,output,prompt,count=17,fps=24,steps=25,seed=
         for i,im in enumerate(final):im.save(delivery/f"frame{i:05d}.png")
         subprocess.run(["ffmpeg","-nostdin","-v","error","-framerate",str(fps),"-i",str(delivery/"frame%05d.png"),"-c:v","libx264","-pix_fmt","yuv420p",str(delivery/"refined.mp4")],check=True,timeout=300)
         subprocess.run(["ffmpeg","-v","error","-i",str(delivery/"refined.mp4"),"-f","null","-"],check=True,timeout=300)
+        if hashes!=[hashlib.sha256(p.read_bytes()).hexdigest() for p in input_files]:raise RuntimeError("Refinement inputs changed")
         report={"backend":"Wan VACE local diffusion","seed":seed,"steps":steps,"fps":fps,"frames":count,"prompt":prompt,
           "native_source_preserved":True,"protected_pixels_exact_in_png":True,"mp4_lossy":True,
-          "geometry_preserved_in_source_only":True,"source_frame_sha256":[hashlib.sha256((Path(frame_dir)/f"frame{i:05d}.ppm").read_bytes()).hexdigest() for i in range(count)]}
+          "geometry_preserved_in_source_only":True,"source_frame_sha256":hashes[:count],"source_mask_sha256":hashes[count:]}
         (delivery/"report.json").write_text(json.dumps(report,indent=2))
         if output.exists():raise FileExistsError("Output exists")
         delivery.rename(output)

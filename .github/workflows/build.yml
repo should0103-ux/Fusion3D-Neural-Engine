@@ -216,6 +216,7 @@ jobs:
           python3 scripts/neural_asset_test.py
           python3 scripts/neural_asset_orbit_test.py
           /usr/bin/python3 scripts/video_refine_test.py
+          /usr/bin/python3 scripts/refinement_merge_test.py
           /usr/bin/python3 scripts/reference_analysis_test.py
           /usr/bin/python3 scripts/camera_recovery_test.py
           /usr/bin/python3 scripts/sparse_sfm_test.py
