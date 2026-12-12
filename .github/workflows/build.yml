@@ -69,6 +69,10 @@ jobs:
         run: ffmpeg -hide_banner -loglevel error -i build/glass-frames/frame00000.ppm -frames:v 1 fusion-glass.png
       - name: Export scattering material study
         run: ffmpeg -hide_banner -loglevel error -i build/scattering-frames/frame00000.ppm -frames:v 1 fusion-scattering.png
+      - name: Export hair motion study
+        run: |
+          ffmpeg -hide_banner -loglevel error -framerate 24 -i build/hair-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-hair.mp4
+          ffmpeg -v error -i fusion-hair.mp4 -f null -
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -90,5 +94,6 @@ jobs:
             fusion-glass.png
             fusion-acceleration.txt
             fusion-scattering.png
+            fusion-hair.mp4
           retention-days: 7
           if-no-files-found: error
