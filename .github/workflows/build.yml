@@ -46,6 +46,7 @@ jobs:
           python3 scripts/neural_asset_test.py
           /usr/bin/python3 scripts/reference_analysis_test.py
           /usr/bin/python3 scripts/camera_recovery_test.py
+          /usr/bin/python3 scripts/sparse_sfm_test.py
           python3 scripts/reference_timing_test.py
           ffmpeg -hide_banner -loglevel error -i build/studio-frames/frame00000.ppm -frames:v 1 fusion-studio.png
       - name: Export imported skeletal clip

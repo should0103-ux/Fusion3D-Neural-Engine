@@ -1,0 +1,5 @@
+# Sparse two-view reconstruction
+
+Run scripts/sparse_sfm.py calibration.json first.png second.png new-output-directory using the same OpenCV environment as camera recovery. The calibration uses width, height and focalPixels for rectified, centered pinhole views with fixed focal length. Use original or authorized images of a static scene from different camera positions.
+
+Mutual ORB matches initialize a robust essential matrix; pose recovery, positive-depth triangulation, parallax and reprojection filtering produce an editable sparse point cloud (ASCII PLY) and two camera transforms (JSON). Units are arbitrary: the camera baseline is normalized to one. This is not metric reconstruction, dense geometry, textured mesh generation, or a complete camera trajectory. Pure rotation, insufficient parallax and nearly planar scenes are rejected where detected. Repeated texture and moving objects may still produce misleading estimates. Synthetic tests validate triangulation and coordinate conversion; actual image matching and real-scene accuracy need validation.

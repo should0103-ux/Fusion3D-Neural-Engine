@@ -23,3 +23,5 @@ Optional local TripoSR adapter is implemented; model weights, real inference and
 Reference analysis: candidate hard cuts, approximate 2D dominant motion and authored camera timing import are implemented; actual 3D pose recovery and video-to-geometry are pending.
 
 Calibrated known-landmark PnP camera recovery and editable pose tracks are implemented. Uncalibrated structure-from-motion, moving-object separation and real reference benchmarks are pending.
+
+Calibrated two-view sparse structure from motion is implemented. Metric scale, dense meshing, multiview bundle adjustment and real footage validation remain pending.
