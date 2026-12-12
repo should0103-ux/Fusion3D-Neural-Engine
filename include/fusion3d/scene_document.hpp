@@ -60,6 +60,10 @@ inline Surface documentMaterial(const Json& j,float time=0,const TextureResolver
  for(auto [key,map]:{std::pair{"colorMap",&s.colorMap},std::pair{"roughnessMap",&s.roughnessMap},std::pair{"metallicMap",&s.metallicMap},std::pair{"normalMap",&s.normalMap}}){
   if(j.contains(key)){if(!textures)throw std::invalid_argument("Texture resolver missing");*map=textures(j.at(key).get<std::string>());if(!*map)throw std::runtime_error("Texture not loaded");}
  }
+ s.transmission=animatedScalar(j.value("transmission",Json(0)),time);
+ s.ior=animatedScalar(j.value("ior",Json(1.5)),time);
+ s.smooth=j.value("smooth",false);
+ if(s.transmission<0||s.transmission>1||s.ior<1.001f||s.ior>3)throw std::invalid_argument("Invalid dielectric material settings");
  s.normalStrength=animatedScalar(j.value("normalStrength",Json(1)),time);
  s.emission=animatedVector(j.value("emission",Json::array({0,0,0})),time);
  if(s.normalStrength<0||s.normalStrength>4||s.emission.x<0||s.emission.y<0||s.emission.z<0)throw std::invalid_argument("Invalid emission or normal strength");
