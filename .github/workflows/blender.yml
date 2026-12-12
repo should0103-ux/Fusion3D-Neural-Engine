@@ -45,6 +45,12 @@ jobs:
           python scripts/usd_export.py assets/scenes/cycles-study.json interchange.usda --first 0 --last 11
           blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_bridge.py -- interchange.usda blender-output
           python scripts/blender_acceptance.py blender-output
+      - name: Verify opt-in native lighting interchange
+        run: |
+          python scripts/usd_export.py assets/scenes/cycles-study.json interchange-lit.usda --first 0 --last 11 --include-lights
+          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_bridge.py -- interchange-lit.usda blender-lit --require-lights
+          python scripts/blender_acceptance.py blender-lit --require-lights
+          blender-4.5.3-linux-x64/blender -b blender-lit/scene.blend --python-exit-code 1 --python-expr "import bpy; assert len([o for o in bpy.context.scene.objects if o.type == 'LIGHT']) == 1"
       - name: Reopen editable Blender scene in a fresh process
         run: |
           blender-4.5.3-linux-x64/blender -b blender-output/scene.blend --python-exit-code 1 --python-expr "import bpy; assert len([o for o in bpy.context.scene.objects if o.type == 'MESH']) == 2; assert bpy.context.scene.camera is not None"
@@ -54,5 +60,7 @@ jobs:
           path: |
             interchange.usda
             blender-output/
+            interchange-lit.usda
+            blender-lit/
           retention-days: 7
           if-no-files-found: error
