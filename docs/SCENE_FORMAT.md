@@ -56,3 +56,7 @@ Transmission (0–1) and ior (1.001–3) are animatable. Ideal dielectric rays u
 
 ## Environment illumination
 An optional environment object supports horizon and zenith (linear RGB), strength (0–100), rotation (radians), and map (equirectangular PNG relative to scene). Gradient colors, strength and rotation are animatable. Environment light is used for background and indirect rays. PNG maps are low-dynamic-range, not HDR/EXR, and importance sampling remains pending.
+
+## Approximate subsurface backlighting and denoising
+Materials support animated subsurface (0–1), scatterColor (linear RGB channel attenuation factors, 0–1), and scatterDistance (positive scene units, at most 100). The renderer estimates thickness along backlight rays and applies exponential attenuation. This is a thin-layer backlighting approximation, not a volumetric random walk or diffusion BSSRDF. It assumes closed, isolated surfaces; overlapping geometry can give incorrect thickness.
+Render denoiseRadius (0–4 pixels, default 0) enables optional linear-radiance bilateral filtering. Sharp single-time pinhole renders use primary depth, normal and albedo guides; temporal and aperture-blurred renders use color-only filtering to avoid forcing sharp guide boundaries. No AI denoiser or temporal consistency guarantee is implied. Fine texture detail may be softened.
