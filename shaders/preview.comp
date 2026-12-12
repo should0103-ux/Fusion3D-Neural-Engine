@@ -11,9 +11,9 @@ vec3 sampleMap(int offset,vec2 uv){
 }
 vec3 srgb(vec3 v){return mix(pow((v+.055)/1.055,vec3(2.4)),v/12.92,lessThanEqual(v,vec3(.04045)));}
 bool intersection(vec3 o,vec3 d,int i,inout Hit hit){
- int k=10+i*10;
+ int k=10+i*11;
  vec4 a=data[k],b=data[k+1],c=data[k+2],m=data[k+3],e=data[k+4];
- float t;vec3 n,shading;vec2 uv;
+ float t;vec3 n,shading,tangent=vec3(0),bitangent=vec3(0);vec2 uv;
  if(a.w>0.0){
   vec3 oc=o-a.xyz;float halfB=dot(oc,d),disc=halfB*halfB-dot(oc,oc)+a.w*a.w;
   if(disc<0.0)return false;
@@ -21,6 +21,7 @@ bool intersection(vec3 o,vec3 d,int i,inout Hit hit){
   if(t<=.001||t>=hit.t)return false;
   n=normalize(o+t*d-a.xyz);shading=n;
   uv=vec2(.5+atan(n.z,n.x)/6.2831853,.5+asin(clamp(n.y,-1.0,1.0))/3.14159265);
+  tangent=vec3(-n.z,0,n.x);bitangent=cross(n,tangent);
  }else{
   vec3 e1=b.xyz-a.xyz,e2=c.xyz-a.xyz,p=cross(d,e2);
   float det=dot(e1,p);if(abs(det)<1e-8)return false;
@@ -29,10 +30,24 @@ bool intersection(vec3 o,vec3 d,int i,inout Hit hit){
   t=dot(e2,q)/det;if(t<=.001||t>=hit.t)return false;
   n=normalize(cross(e1,e2));shading=n;
   vec4 uv01=data[k+5];uv=(1.0-u-vv)*uv01.xy+u*uv01.zw+vv*data[k+6].xy;
+  vec2 du=uv01.zw-uv01.xy,dv=data[k+6].xy-uv01.xy;
+  float uvDet=du.x*dv.y-du.y*dv.x;
+  if(abs(uvDet)>1e-8){tangent=(e1*dv.y-e2*du.y)/uvDet;bitangent=(e2*du.x-e1*dv.x)/uvDet;}
   if(data[k+9].w>0.5){vec3 s=(1.0-u-vv)*data[k+7].xyz+u*data[k+8].xyz+vv*data[k+9].xyz;if(length(s)>1e-6){shading=normalize(s);if(dot(shading,n)<0.0)shading=-shading;}}
  }
  if(dot(n,d)>0.0){n=-n;shading=-shading;}
  if(dot(shading,d)>=0.0)shading=n;
+ int normalMap=int(data[k+10].y);
+ if(normalMap>0&&data[k+10].x>0.0){
+  vec3 t=tangent-shading*dot(tangent,shading);
+  if(length(t)>1e-6&&length(bitangent)>1e-6){
+   t=normalize(t);vec3 b=cross(shading,t);
+   if(dot(b,bitangent)<0.0)b=-b;
+   vec3 map=sampleMap(normalMap,uv)*2.0-1.0;
+   vec3 mapped=t*map.x*data[k+10].x+b*map.y*data[k+10].x+shading*max(.001,map.z);
+   if(length(mapped)>1e-6){mapped=normalize(mapped);if(dot(mapped,n)>0.0&&dot(mapped,d)<0.0)shading=mapped;}
+  }
+ }
  vec3 albedo=m.xyz;float rough=b.w,metal=m.w;
  int colorMap=int(data[k+6].z),roughMap=int(data[k+7].w),metalMap=int(data[k+8].w);
  if(colorMap>0)albedo*=srgb(sampleMap(colorMap,uv));

@@ -61,6 +61,8 @@ inline std::vector<GpuVec> packPreview(const RayWorld& world,const CinematicCame
   data.push_back(t?gv(t->normals[0]):GpuVec{});
   data.push_back(t?gv(t->normals[1]):GpuVec{});
   data.push_back(t?gv(t->normals[2],t->smooth?1.f:0.f):GpuVec{});
+  data.push_back({m.normalStrength,0,0,0});
+  if(m.normalMap)patches.push_back({start+5,1,m.normalMap});
   if(m.colorMap)patches.push_back({start+1,2,m.colorMap});
   if(m.roughnessMap)patches.push_back({start+2,3,m.roughnessMap});
   if(m.metallicMap)patches.push_back({start+3,3,m.metallicMap});

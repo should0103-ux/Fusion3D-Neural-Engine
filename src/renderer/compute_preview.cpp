@@ -3,6 +3,9 @@
 #include <filesystem>
 #include <cstdio>
 #include <map>
+#ifdef FUSION_DOCUMENT_ASSIMP
+#include "fusion3d/animated_asset.hpp"
+#endif
 int main(int argc,char** argv){
  using namespace fusion3d;
  try{
@@ -13,18 +16,51 @@ int main(int argc,char** argv){
   float speed=scalar(r.value("motionSpeed",Json(1)));
   if(fps<1||fps>120||frames<1||frames>240||speed<0||speed>100)throw std::invalid_argument("Compute preview timeline limit");
   VulkanPreview renderer(argv[2]);std::cout<<"Vulkan compute device: "<<renderer.deviceName()<<"; physical GPU type: "<<(renderer.hardwareGPU()?"yes":"no")<<"\n";
-  const auto root=std::filesystem::canonical(argv[1]).parent_path();
-  std::map<std::filesystem::path,std::shared_ptr<const Texture>> cache;
-  TextureResolver textures=[&](const std::string& name)->std::shared_ptr<const Texture>{
+  const auto root=std::filesystem::canonical(std::filesystem::path(argv[1])).parent_path();
+  std::map<std::filesystem::path,std::vector<DocumentMeshPart>> cache;
+  auto assetPath=[&](const std::string& name){
    std::filesystem::path requested(name);
-   if(requested.empty()||requested.is_absolute())throw std::invalid_argument("Texture path must be relative");
-   auto path=std::filesystem::canonical(root/requested),rel=path.lexically_relative(root);
-   if(rel.empty()||*rel.begin()==".."||!std::filesystem::is_regular_file(path))throw std::invalid_argument("Texture outside project");
-   if(auto i=cache.find(path);i!=cache.end())return i->second;
-   return cache.emplace(path,std::make_shared<const Texture>(Texture::loadPNG(path.string()))).first->second;
+   if(requested.empty()||requested.is_absolute())throw std::invalid_argument("Asset path must be relative");
+   auto p=std::filesystem::canonical(root/requested),rel=p.lexically_relative(root);
+   if(rel.empty()||*rel.begin()==".."||!std::filesystem::is_regular_file(p))throw std::invalid_argument("Asset outside project directory");
+   return p;
   };
+  std::map<std::filesystem::path,std::shared_ptr<const Texture>> textureCache;
+  TextureResolver textures=[&](const std::string& name)->std::shared_ptr<const Texture>{
+   auto p=assetPath(name);if(auto i=textureCache.find(p);i!=textureCache.end())return i->second;
+   return textureCache.emplace(p,std::make_shared<const Texture>(Texture::loadPNG(p.string()))).first->second;
+  };
+  MeshResolver resolve=[&](const std::string& name)->const std::vector<DocumentMeshPart>&{
+   auto p=assetPath(name);
+   if(auto i=cache.find(p);i!=cache.end())return i->second;
+   std::vector<DocumentMeshPart> parts;
+#ifdef FUSION_DOCUMENT_ASSIMP
+   for(auto& part:importAsset(p.string())){
+    auto c=part.material.color;
+    parts.push_back({std::move(part.mesh),{c.r/255.f,c.g/255.f,c.b/255.f}});
+   }
+#else
+   if(p.extension()!=".obj")throw std::invalid_argument("This build supports OBJ only");
+   std::ifstream asset(p);if(!asset)throw std::runtime_error("Asset read failed");
+   parts.push_back({loadObj(asset),{.8f,.8f,.8f}});
+#endif
+   return cache.emplace(p,std::move(parts)).first->second;
+  };
+  AnimatedMeshResolver animated;
+#ifdef FUSION_DOCUMENT_ASSIMP
+  std::map<std::filesystem::path,std::unique_ptr<AnimatedAsset>> animatedCache;
+  animated=[&](const std::string& name,unsigned clip,float seconds,bool loop){
+   auto path=assetPath(name);auto& asset=animatedCache[path];
+   if(!asset)asset=std::make_unique<AnimatedAsset>(path.string());
+   std::vector<DocumentMeshPart> parts;
+   for(auto& part:asset->sample(clip,seconds,loop)){
+    auto c=part.material.color;parts.push_back({std::move(part.mesh),{c.r/255.f,c.g/255.f,c.b/255.f}});
+   }
+   return parts;
+  };
+#endif
   std::filesystem::path dir=argv[3];std::filesystem::create_directories(dir);
-  for(int i=0;i<frames;i++){auto frame=documentFrame(doc,float(i)/fps*speed,{},textures);auto image=renderer.render(frame.world,frame.camera,w,h,samples,bounces,bvh);
+  for(int i=0;i<frames;i++){auto frame=documentFrame(doc,float(i)/fps*speed,resolve,textures,animated);auto image=renderer.render(frame.world,frame.camera,w,h,samples,bounces,bvh);
    char name[32];std::snprintf(name,sizeof name,"frame%05d.ppm",i);saveRayImage((dir/name).string(),w,h,image);}
  }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
 }
