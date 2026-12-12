@@ -29,18 +29,32 @@ def fingerprint(obj,folder):
     payload=json.dumps(stable,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
 
+def valid_id(value):
+    return isinstance(value,str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}",value)
+
 def check_shot(mapping,scene,folder,ledger,shot_index):
     if not isinstance(mapping,dict) or len(mapping)>24:raise ValueError("Expected bounded identity mapping")
-    if any(not isinstance(v,str) or not v for v in mapping.values()):raise ValueError("Expected named character objects")
-    if len(set(mapping.values()))!=len(mapping):raise ValueError("Each identity needs a distinct object")
-    checks={}
-    for identity,name in mapping.items():
-        if not isinstance(identity,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}",identity):raise ValueError("Invalid identity name")
-        matches=[o for o in scene["objects"] if o.get("name")==name]
-        if len(matches)!=1:raise ValueError("Character identity requires exactly one named object: "+name)
-        h=fingerprint(matches[0],folder)
+    used=set();pending={};checks={}
+    for identity,spec in mapping.items():
+        if not valid_id(identity):raise ValueError("Invalid identity name")
+        group=isinstance(spec,dict)
+        roles=spec if group else {"object":spec}
+        if not 1<=len(roles)<=16 or any(not valid_id(role) or not isinstance(name,str) or not name for role,name in roles.items()):
+            raise ValueError("Expected named character objects with stable member roles")
+        hashes={}
+        for role,name in sorted(roles.items()):
+            if name in used:raise ValueError("Each character member must be distinct")
+            used.add(name)
+            matches=[o for o in scene["objects"] if o.get("name")==name]
+            if len(matches)!=1:raise ValueError("Character identity requires exactly one named object: "+name)
+            hashes[role]=fingerprint(matches[0],folder)
+        if len(used)>64:raise ValueError("Character member budget exceeded")
+        h=hashlib.sha256(json.dumps(hashes,sort_keys=True,separators=(",",":")).encode()).hexdigest() if group else hashes["object"]
         if identity in ledger and ledger[identity]["sha256"]!=h:raise ValueError("Character identity changed across shots: "+identity)
+        pending[identity]=(h,hashes if group else None);checks[identity]=h
+    # A rejected shot leaves the existing ledger untouched.
+    for identity,(h,hashes) in pending.items():
         entry=ledger.setdefault(identity,{"sha256":h,"shots":[]})
+        if hashes is not None:entry["members"]=hashes
         entry["shots"].append(shot_index)
-        checks[identity]=h
     return checks
