@@ -9,3 +9,6 @@ FusionDocumentRender accepts a JSON scene and output directory. See assets/scene
 - Morphs: per-vertex deltas and animated weights; applied before skinning. Explicit deformation of imported meshes currently requires one mesh part and matching vertex order.
 - Lens blur is sampled with a thin-lens model and requires sufficient samples to reduce noise.
 Limitations: rig data is manually specified, not automatically extracted from FBX/glTF; facial expressions need authored morph shapes. CPU path tracing uses simplified materials, not a production renderer. No AI generation yet.
+
+## Ray traced texture maps
+Materials optionally accept colorMap, roughnessMap and metallicMap with PNG paths relative to the scene file. Color maps multiply the albedo after sRGB decoding; roughness and metallic maps use the red channel and multiply the scalar parameter. Inline meshes accept one UV pair per vertex, imported meshes use UV channel zero, quads have default UVs and spheres use spherical projection. Nearest-neighbor repeat sampling is used. Maps are explicit; automatic material discovery, normal maps and full PBR remain pending.
