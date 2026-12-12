@@ -110,6 +110,8 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
 
  DocumentFrame frame;const auto& cam=doc.at("camera");
  frame.camera.position=animatedVector(cam.at("position"),time);frame.camera.target=animatedVector(cam.at("target"),time);frame.camera.verticalFov=animatedScalar(cam.value("fov",Json(60)),time);
+ frame.camera.apertureRadius=animatedScalar(cam.value("apertureRadius",Json(0)),time);
+ frame.camera.focusDistance=animatedScalar(cam.value("focusDistance",Json(5)),time);
  if(doc.contains("light")){const auto& l=doc.at("light");frame.world.light.position=animatedVector(l.at("position"),time);frame.world.light.power=animatedVector(l.at("power"),time);}
  for(const auto& obj:doc.at("objects")){
   auto kind=obj.at("type").get<std::string>();auto material=documentMaterial(obj.value("material",Json::object()),time);
