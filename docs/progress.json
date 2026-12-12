@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "ae0050782c2b75105ef3f1ee17e3ab93221501a9",
+  "as_of_commit": "57696ff88f642bb41cac55a0571f5ede3dc397a7",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -19,13 +19,13 @@
       "id": "G03",
       "title": "3D asset interchange",
       "score": 1,
-      "evidence": "OBJ/GLB, evaluated USD, editable Blender native weighted/rotated rig transfer verified 49004731817; opt-in untinted PNG UV/base color USD package and actual Blender acceptance added, CI 49005220408 pending. Full interchange fidelity remains."
+      "evidence": "OBJ/GLB, evaluated USD and native weighted/rotated rig transfer verified. Automatic weight interchange passed 49004938592. Base-color UV/PNG imported and packed but rendered grayscale in 49005220408/49005470674; static/default USD correction pending 49005684868."
     },
     {
       "id": "G04",
       "title": "PBR textures and materials",
       "score": 1,
-      "evidence": "Native scalar and embedded color/metal/roughness/normal texture tests; opt-in USD untinted sRGB PNG base texture, fixed UV and persistent sidecar support added, actual Blender test pending. Remaining maps, tint/filter/alpha parity and material fidelity remain."
+      "evidence": "Native scalar and embedded color/metal/roughness/normal textures verified. USD untinted base texture and UV node/packing checks passed but color-render acceptance failed; default-value correction and projected bounds diagnostics queued. Other maps and filtering/tint fidelity remain open."
     },
     {
       "id": "G05",
@@ -43,13 +43,13 @@
       "id": "G07",
       "title": "Character rigging, IK, retargeting and motion",
       "score": 1,
-      "evidence": "Native IK and video pose inference verified. Editable native Blender armature and rotated bind/cubic translation parity passed 49004075762 and 49004731817. Native-style automatic weight transfer for small and synthetic 19-joint rigs added; CI 49004938592 pending. Natural multi-character motion remains open."
+      "evidence": "Native IK and video pose inference verified; editable weighted/rotated skeleton and synthetic 19-joint auto-binding parity and reopen passed 49004938592. Animated morph transfer with skin deformation added; actual test pending. Natural multi-character motion remains open."
     },
     {
       "id": "G08",
       "title": "Facial expression and speech animation",
       "score": 1,
-      "evidence": "MediaPipe/Rhubarb actual tests and Piper neural narration plus exact-duration native MP4 acceptance passed 48998901129; realistic face rig and lip-sync accuracy remain open."
+      "evidence": "MediaPipe/Rhubarb/Piper tests verified. Added editable morph shape keys with sampled scalar tracks in Blender and browser weight keyframes/preview; CI pending. Realistic facial rigs and lip-sync accuracy remain open."
     },
     {
       "id": "G09",
@@ -103,13 +103,13 @@
       "id": "G17",
       "title": "Professional unified editor",
       "score": 1,
-      "evidence": "Actual Chromium editor interaction, history, modifiers, keyframes, camera cuts, JSON/MP4 download and mobile viewport emulation passed 49004542465; animated camera split and native matrix parity passed 49004617411. Full professional tools and physical-device acceptance remain."
+      "evidence": "Actual Chromium editor and animated camera parity passed. New editable morph weight controls, preview and undo/redo regression added; CI 49005584018 pending. Professional full tools and physical-device acceptance remain."
     },
     {
       "id": "G18",
       "title": "Direct Blender and licensed Unreal integration",
       "score": 1,
-      "evidence": "Actual editable native weighted armature transfer passed 49004075762; rotated bind and cubic motion parity passed 49004731817. Automatic weights and opt-in base-texture USD import tests pending. Full rig/material interchange and licensed Unreal runtime remain open."
+      "evidence": "Actual Blender weighted/rotated skeleton and synthetic 19-joint auto-binding parity verified. Morph shape-key transfer and USD texture rendering correction pending 49005684868. General rig/material interchange and licensed Unreal runtime remain open."
     },
     {
       "id": "G19",
@@ -174,18 +174,24 @@
     49004542432,
     49004542465,
     49004617411,
-    49004731817
-  ],
-  "pending_runs": [
+    49004731817,
     49004731838,
     49004938592,
     49004938488,
-    49005220408,
     49005220413
+  ],
+  "pending_runs": [
+    49005470524,
+    49005583872,
+    49005584018,
+    49005684868,
+    49005684927
   ],
   "failed_runs": [
     48992379379,
     49002987419,
-    49004202479
+    49004202479,
+    49005220408,
+    49005470674
   ]
 }
