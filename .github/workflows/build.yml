@@ -134,6 +134,11 @@ jobs:
           build/FusionComputePreview assets/scenes/imported-rig-motion.json build/preview.comp.spv build/compute-imported-rig
           ffmpeg -hide_banner -loglevel error -framerate 24 -i build/compute-imported-rig/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-compute-imported-rig.mp4
           ffmpeg -v error -i fusion-compute-imported-rig.mp4 -f null -
+      - name: Export Vulkan multi-light glass study
+        run: |
+          build/FusionComputePreview assets/scenes/compute-glass.json build/preview.comp.spv build/compute-glass-frames
+          ffmpeg -hide_banner -loglevel error -framerate 24 -i build/compute-glass-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-compute-glass.mp4
+          ffmpeg -v error -i fusion-compute-glass.mp4 -f null -
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -171,5 +176,6 @@ jobs:
             fusion-compute.mp4
             fusion-compute-path.mp4
             fusion-compute-imported-rig.mp4
+            fusion-compute-glass.mp4
           retention-days: 7
           if-no-files-found: error

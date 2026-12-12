@@ -1,0 +1,183 @@
+{
+  "render": {
+    "width": 240,
+    "height": 180,
+    "fps": 24,
+    "frames": 24,
+    "samples": 24,
+    "computeSamples": 24,
+    "computeBounces": 5
+  },
+  "camera": {
+    "position": {
+      "keys": [
+        {
+          "time": 0,
+          "value": [
+            1,
+            1,
+            -5
+          ]
+        },
+        {
+          "time": 1,
+          "value": [
+            -1,
+            1,
+            -5
+          ]
+        }
+      ]
+    },
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "fov": 40
+  },
+  "light": {
+    "position": [
+      -3,
+      4,
+      -4
+    ],
+    "power": [
+      60,
+      50,
+      40
+    ],
+    "radius": 0.7
+  },
+  "lights": [
+    {
+      "position": [
+        3,
+        2,
+        -1
+      ],
+      "power": [
+        20,
+        35,
+        65
+      ],
+      "radius": 0.4
+    },
+    {
+      "position": [
+        0,
+        3,
+        3
+      ],
+      "power": [
+        35,
+        35,
+        35
+      ],
+      "radius": 0.6
+    }
+  ],
+  "objects": [
+    {
+      "type": "sphere",
+      "position": [
+        -0.8,
+        0,
+        0
+      ],
+      "radius": 0.7,
+      "material": {
+        "albedo": [
+          0.98,
+          0.99,
+          1
+        ],
+        "transmission": 1,
+        "ior": 1.45,
+        "roughness": 0.08
+      }
+    },
+    {
+      "type": "sphere",
+      "position": [
+        0.8,
+        0,
+        0
+      ],
+      "radius": 0.7,
+      "material": {
+        "albedo": [
+          0.65,
+          0.16,
+          0.05
+        ],
+        "metallic": 0.5,
+        "roughness": 0.3
+      }
+    },
+    {
+      "type": "quad",
+      "vertices": [
+        [
+          -6,
+          -0.7,
+          -6
+        ],
+        [
+          6,
+          -0.7,
+          -6
+        ],
+        [
+          6,
+          -0.7,
+          6
+        ],
+        [
+          -6,
+          -0.7,
+          6
+        ]
+      ],
+      "material": {
+        "albedo": [
+          0.5,
+          0.5,
+          0.5
+        ]
+      }
+    },
+    {
+      "type": "quad",
+      "vertices": [
+        [
+          -4,
+          -0.7,
+          3
+        ],
+        [
+          4,
+          -0.7,
+          3
+        ],
+        [
+          4,
+          4,
+          3
+        ],
+        [
+          -4,
+          4,
+          3
+        ]
+      ],
+      "material": {
+        "albedo": [
+          0.18,
+          0.4,
+          0.6
+        ]
+      }
+    }
+  ]
+}

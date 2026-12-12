@@ -2,7 +2,7 @@
 layout(local_size_x=8,local_size_y=8) in;
 layout(std430,binding=0) readonly buffer Scene { vec4 data[]; };
 layout(std430,binding=1) writeonly buffer Output { uint pixels[]; };
-struct Hit {float t; vec3 n; vec3 geometric; vec3 albedo; float metallic; float roughness; vec3 emission;};
+struct Hit {float t; vec3 n; vec3 geometric; vec3 albedo; float metallic; float roughness; vec3 emission; float transmission; float ior; bool frontFace;};
 vec3 sampleMap(int offset,vec2 uv){
  vec2 size=data[offset].xy;
  vec2 p=fract(uv);
@@ -35,7 +35,8 @@ bool intersection(vec3 o,vec3 d,int i,inout Hit hit){
   if(abs(uvDet)>1e-8){tangent=(e1*dv.y-e2*du.y)/uvDet;bitangent=(e2*du.x-e1*dv.x)/uvDet;}
   if(data[k+9].w>0.5){vec3 s=(1.0-u-vv)*data[k+7].xyz+u*data[k+8].xyz+vv*data[k+9].xyz;if(length(s)>1e-6){shading=normalize(s);if(dot(shading,n)<0.0)shading=-shading;}}
  }
- if(dot(n,d)>0.0){n=-n;shading=-shading;}
+ bool frontFace=dot(n,d)<0.0;
+ if(!frontFace){n=-n;shading=-shading;}
  if(dot(shading,d)>=0.0)shading=n;
  int normalMap=int(data[k+10].y);
  if(normalMap>0&&data[k+10].x>0.0){
@@ -53,7 +54,7 @@ bool intersection(vec3 o,vec3 d,int i,inout Hit hit){
  if(colorMap>0)albedo*=srgb(sampleMap(colorMap,uv));
  if(roughMap>0)rough*=sampleMap(roughMap,uv).r;
  if(metalMap>0)metal*=sampleMap(metalMap,uv).r;
- hit=Hit(t,shading,n,albedo,metal,rough,e.xyz);return true;
+ hit=Hit(t,shading,n,albedo,metal,rough,e.xyz,data[k+10].z,data[k+10].w,frontFace);return true;
 }
 bool intersectsBounds(vec3 o,vec3 d,vec3 lo,vec3 hi,float limit){
  float nearT=.001,farT=limit;
@@ -71,7 +72,7 @@ bool intersectsBounds(vec3 o,vec3 d,vec3 lo,vec3 hi,float limit){
  return true;
 }
 Hit nearest(vec3 o,vec3 d,float limit){
- Hit h=Hit(limit,vec3(0),vec3(0),vec3(0),0,1,vec3(0));
+ Hit h=Hit(limit,vec3(0),vec3(0),vec3(0),0,1,vec3(0),0,1.5,true);
  int nodes=int(data[9].w),base=int(data[9].z);
  if(nodes==0){for(int i=0;i<int(data[0].z);i++)intersection(o,d,i,h);return h;}
  int index=0,orderBase=base+3*nodes;
@@ -88,23 +89,27 @@ Hit nearest(vec3 o,vec3 d,float limit){
  }
  return h;
 }
+vec4 lampPosition(int index){
+ if(index==0)return vec4(data[4].xyz,data[8].z);
+ return data[int(data[4].w)+2*(index-1)];
+}
+vec3 lampPower(int index){return index==0?data[5].xyz:data[int(data[4].w)+2*(index-1)+1].xyz;}
+vec3 directLight(Hit h,vec3 p,vec3 d,vec3 lightPosition,vec3 power){
+ vec3 L=lightPosition-p;float dist=length(L);
+ if(dist<=.005)return vec3(0);
+ L/=dist;float nl=max(0.0,dot(h.n,L));
+ if(nl<=0.0||dot(h.geometric,L)<=0.0)return vec3(0);
+ if(nearest(p+h.geometric*.002,L,dist-.003).t<dist-.003)return vec3(0);
+ vec3 H=L-d;float nh=length(H)>1e-6?max(0.0,dot(h.n,normalize(H))):0.0;
+ float spec=pow(nh,mix(100.0,3.0,h.roughness));
+ vec3 f0=mix(vec3(.04),h.albedo,h.metallic);
+ return (h.albedo*(1.0-h.metallic)*nl/3.14159265+f0*spec)*power/max(.01,dist*dist);
+}
 vec3 shade(vec3 o,vec3 d){
  Hit h=nearest(o,d,1e20);
  if(h.t==1e20)return mix(data[6].xyz,data[7].xyz,max(0.0,d.y));
- vec3 p=o+d*h.t,L=data[4].xyz-p;
- float dist=length(L);vec3 color=h.emission+h.albedo*.12*(1.0-h.metallic*.7);
- if(dist>.005){
-  L/=dist;float nl=max(0.0,dot(h.n,L));
-  if(nl>0.0&&dot(h.geometric,L)>0.0){
-   Hit shadow=nearest(p+h.geometric*.002,L,dist-.003);
-   if(shadow.t>=dist-.003){
-    vec3 H=L-d;float nh=length(H)>1e-6?max(0.0,dot(h.n,normalize(H))):0.0;
-    float spec=pow(nh,mix(100.0,3.0,h.roughness));
-    vec3 f0=mix(vec3(.04),h.albedo,h.metallic);
-    color+=(h.albedo*(1.0-h.metallic)*nl/3.14159265+f0*spec)*data[5].xyz/max(.01,dist*dist);
-   }
-  }
- }
+ vec3 p=o+d*h.t,color=h.emission+h.albedo*.12*(1.0-h.metallic*.7);
+ for(int i=0;i<=int(data[8].w);i++)color+=directLight(h,p,d,lampPosition(i).xyz,lampPower(i));
  return color;
 }
 uint scramble(uint x){
@@ -125,24 +130,31 @@ vec3 pathShade(vec3 o,vec3 d,int bounces,inout uint seed){
   if(h.t==1e20){radiance+=throughput*sky(d);break;}
   radiance+=throughput*h.emission;
   vec3 p=o+d*h.t;
-  vec3 lightPosition=data[4].xyz;
-  // Sample a disk facing the shading point for approximate area-light shadows.
-  vec3 toLight=lightPosition-p;
-  if(data[8].z>0.0&&length(toLight)>.005){
-   vec3 axis=normalize(toLight);
-   vec3 t=normalize(cross(abs(axis.y)<.9?vec3(0,1,0):vec3(1,0,0),axis));
-   vec3 b=cross(axis,t);
-   float r=data[8].z*sqrt(random(seed)),a=6.2831853*random(seed);
-   lightPosition+=r*(cos(a)*t+sin(a)*b);
+  // Ideal dielectric interface, air on the exterior. No nested-media stack.
+  if(h.transmission>0.0&&h.metallic<1.0&&random(seed)<h.transmission*(1.0-h.metallic)){
+   if(bounce==bounces)break;
+   float eta=h.frontFace?1.0/h.ior:h.ior;
+   float cosine=clamp(-dot(d,h.geometric),0.0,1.0);
+   float f0=(1.0-eta)/(1.0+eta);f0*=f0;
+   float fresnel=f0+(1.0-f0)*pow(1.0-cosine,5.0);
+   vec3 transmitted=refract(d,h.geometric,eta);
+   bool reflected=dot(transmitted,transmitted)<1e-8||random(seed)<fresnel;
+   d=normalize(reflected?reflect(d,h.geometric):transmitted);
+   o=p+h.geometric*(reflected?.002:-.002);
+   if(!reflected)throughput*=h.albedo;
+   continue;
   }
-  vec3 L=lightPosition-p;float dist=length(L);
-  if(dist>.005){
-   L/=dist;float nl=max(0.0,dot(h.n,L));
-   if(nl>0.0&&dot(h.geometric,L)>0.0&&nearest(p+h.geometric*.002,L,dist-.003).t>=dist-.003){
-    vec3 halfVector=L-d;float nh=length(halfVector)>1e-6?max(0.0,dot(h.n,normalize(halfVector))):0.0;
-    vec3 spec=mix(vec3(.04),h.albedo,h.metallic)*pow(nh,mix(100.0,3.0,h.roughness));
-    radiance+=throughput*(h.albedo*(1.0-h.metallic)*nl/3.14159265+spec)*data[5].xyz/max(.01,dist*dist);
+  for(int i=0;i<=int(data[8].w);i++){
+   vec4 lamp=lampPosition(i);vec3 lightPosition=lamp.xyz;
+   vec3 toLight=lightPosition-p;
+   if(lamp.w>0.0&&length(toLight)>.005){
+    vec3 axis=normalize(toLight);
+    vec3 t=normalize(cross(abs(axis.y)<.9?vec3(0,1,0):vec3(1,0,0),axis));
+    vec3 b=cross(axis,t);
+    float r=lamp.w*sqrt(random(seed)),a=6.2831853*random(seed);
+    lightPosition+=r*(cos(a)*t+sin(a)*b);
    }
+   radiance+=throughput*directLight(h,p,d,lightPosition,lampPower(i));
   }
   if(bounce==bounces)break;
   vec3 next=hemisphere(h.n,seed);

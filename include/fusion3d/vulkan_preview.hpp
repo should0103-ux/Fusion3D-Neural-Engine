@@ -45,8 +45,9 @@ struct ComputeBVH {
 inline std::vector<GpuVec> packPreview(const RayWorld& world,const CinematicCamera& camera,int w,int h,int samples=1,int bounces=0,bool useBVH=true){
  if(samples<1||samples>64||bounces<0||bounces>5||!std::isfinite(camera.apertureRadius)||camera.apertureRadius<0||!std::isfinite(camera.focusDistance)||camera.focusDistance<=0)throw std::invalid_argument("Compute sampling settings");
  if(w<1||h<1||w>4096||h>4096||!std::isfinite(camera.verticalFov)||camera.verticalFov<=1||camera.verticalFov>=179)throw std::invalid_argument("Preview settings");
+ if(world.additionalLights.size()>8)throw std::invalid_argument("Compute supports up to eight additional lights");
  size_t count=world.spheres.size()+world.triangles.size();
- if(count>(useBVH?100000:4096)||uint64_t(w)*h*(useBVH?std::min(size_t(128),std::max(size_t(1),count)):std::max(size_t(1),count))*samples*(bounces+1)>200000000ULL)throw std::invalid_argument("Compute preview workload exceeds limit");
+ if(count>(useBVH?100000:4096)||uint64_t(w)*h*(useBVH?std::min(size_t(128),std::max(size_t(1),count)):std::max(size_t(1),count))*samples*(bounces+1)*(1+world.additionalLights.size())>200000000ULL)throw std::invalid_argument("Compute preview workload exceeds limit");
  auto f=unit(sub(camera.target,camera.position)),r=unit(cross(camera.up,f)),u=cross(f,r);
  std::vector<GpuVec> data={{float(w),float(h),float(count),std::tan(camera.verticalFov*.00872664626f)},
   gv(u,camera.position.x),gv(f,camera.position.z),gv(r,camera.position.y),
@@ -61,7 +62,7 @@ inline std::vector<GpuVec> packPreview(const RayWorld& world,const CinematicCame
   data.push_back(t?gv(t->normals[0]):GpuVec{});
   data.push_back(t?gv(t->normals[1]):GpuVec{});
   data.push_back(t?gv(t->normals[2],t->smooth?1.f:0.f):GpuVec{});
-  data.push_back({m.normalStrength,0,0,0});
+  data.push_back({m.normalStrength,0,m.transmission,m.ior});
   if(m.normalMap)patches.push_back({start+5,1,m.normalMap});
   if(m.colorMap)patches.push_back({start+1,2,m.colorMap});
   if(m.roughnessMap)patches.push_back({start+2,3,m.roughnessMap});
@@ -77,6 +78,11 @@ inline std::vector<GpuVec> packPreview(const RayWorld& world,const CinematicCame
    data.push_back({float(n.start),0,0,0});
   }
   for(size_t i:tree.order)data.push_back({float(i),0,0,0});
+ }
+ data[4][3]=float(data.size());
+ data[8][3]=float(world.additionalLights.size());
+ for(const auto& light:world.additionalLights){
+  data.push_back(gv(light.position,light.radius));data.push_back(gv(light.power));
  }
  std::map<const Texture*,size_t> offsets;
  size_t texels=0;

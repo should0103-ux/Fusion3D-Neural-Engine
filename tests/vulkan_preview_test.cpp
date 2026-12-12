@@ -55,6 +55,18 @@ int main(int argc,char** argv){
  normalWorld.triangles[0].material.normalStrength=0;
  auto disabled=preview.render(normalWorld,camera,64,64);
  if(disabled[32*64+32].r!=flat[32*64+32].r)return 17;
+ RayWorld lamps;lamps.light.power={0,0,0};Surface gray;gray.albedo={.5f,.5f,.5f};lamps.spheres.push_back({{0,0,0},1,gray});
+ auto noLamp=preview.render(lamps,camera,32,32);
+ lamps.additionalLights.push_back({{0,0,-3},{30,0,0},0});
+ auto lit=preview.render(lamps,camera,32,32);size_t mid=16*32+16;
+ if(lit[mid].r<=noLamp[mid].r||lit[mid].g!=noLamp[mid].g)return 18;
+ RayWorld glass;glass.light.power={0,0,0};glass.environmentHorizon=glass.environmentZenith={.8f,.8f,.8f};glass.environmentStrength=1;
+ Surface dielectric;dielectric.albedo={1,1,1};dielectric.transmission=1;dielectric.ior=1.5f;glass.spheres.push_back({{0,0,0},1,dielectric});
+ auto transparent=preview.render(glass,camera,32,32,32,5);
+ if(transparent[mid].r<150||transparent[mid].g<150||transparent[mid].b<150)return 19;
+ glass.spheres[0].material.transmission=0;glass.spheres[0].material.albedo={0,0,0};
+ auto opaque=preview.render(glass,camera,32,32,32,5);
+ if(opaque[mid].r>=transparent[mid].r)return 20;
  std::cout<<"Compute brute ms: "<<std::chrono::duration<double,std::milli>(middle-begin).count()<<"; BVH ms: "<<std::chrono::duration<double,std::milli>(end-middle).count()<<"\n";
  std::cout<<preview.deviceName()<<" physical GPU type: "<<preview.hardwareGPU()<<"\n";
  return 0;
