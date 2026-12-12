@@ -100,6 +100,10 @@ def export(scene,output,renderer,first=0,last=0,include_lights=False,include_bas
         reference=None
         objects={}
         light_objects=[]
+        def set_sample(attr,value,time):
+            # Single-frame USD importers may read the default rather than time samples.
+            if time.GetValue()==first:attr.Set(value)
+            if last>first:attr.Set(value,time)
         for frame in range(first,last+1):
             c,m,groups=read_frame(tmp/f"frame{frame:05d}.xml",include_base_textures)
             time=Usd.TimeCode(frame)
@@ -114,24 +118,24 @@ def export(scene,output,renderer,first=0,last=0,include_lights=False,include_bas
                 for (lamp,op),(position,power,radius) in zip(light_objects,evaluated):
                     level=max(power)
                     color=[v/level for v in power] if level else [1.,1.,1.]
-                    op.Set(Gf.Vec3d(*position),time)
-                    lamp.CreateColorAttr().Set(Gf.Vec3f(*color),time)
-                    lamp.CreateIntensityAttr().Set(level,time)
-                    lamp.CreateRadiusAttr().Set(radius,time)
-                    lamp.CreateTreatAsPointAttr().Set(radius==0,time)
+                    set_sample(op,Gf.Vec3d(*position),time)
+                    set_sample(lamp.CreateColorAttr(),Gf.Vec3f(*color),time)
+                    set_sample(lamp.CreateIntensityAttr(),level,time)
+                    set_sample(lamp.CreateRadiusAttr(),radius,time)
+                    set_sample(lamp.CreateTreatAsPointAttr(),radius==0,time)
             signatures={name:(tuple(idx),tuple(counts),len(p),mat.get("_base_sha"),tuple(mat.get("_uv",[]))) for name,(p,idx,counts,mat,normals) in groups.items()}
             if reference is None:reference=signatures
             elif signatures!=reference:raise ValueError("Changing topology or group structure not supported")
             # Matrix rows are local right, up, forward, position; USD camera faces -Z.
             rows=[(m[0],m[1],-m[2],0),(m[4],m[5],-m[6],0),(-m[8],-m[9],m[10],0),(m[12],m[13],-m[14],1)]
-            camera_op.Set(Gf.Matrix4d(*[v for row in rows for v in row]),time)
+            set_sample(camera_op,Gf.Matrix4d(*[v for row in rows for v in row]),time)
             w,h=int(c["width"]),int(c["height"])
             aspect=w/h
             focal=36/(2*math.tan(float(c["fov"])/2))
-            cam.GetFocalLengthAttr().Set(focal,time)
-            cam.GetHorizontalApertureAttr().Set(36 if aspect>=1 else 36*aspect,time)
-            cam.GetVerticalApertureAttr().Set(36/aspect if aspect>=1 else 36,time)
-            cam.GetFocusDistanceAttr().Set(float(c["focaldistance"]),time)
+            set_sample(cam.GetFocalLengthAttr(),focal,time)
+            set_sample(cam.GetHorizontalApertureAttr(),36 if aspect>=1 else 36*aspect,time)
+            set_sample(cam.GetVerticalApertureAttr(),36/aspect if aspect>=1 else 36,time)
+            set_sample(cam.GetFocusDistanceAttr(),float(c["focaldistance"]),time)
             for name,(points,idx,counts,mat,normals) in groups.items():
                 if name not in objects:
                     mesh=UsdGeom.Mesh.Define(stage,"/Fusion3D/"+name)
@@ -166,16 +170,16 @@ def export(scene,output,renderer,first=0,last=0,include_lights=False,include_bas
                     objects[name]=(mesh,shader)
                 mesh,shader=objects[name]
                 data=Vt.Vec3fArray([Gf.Vec3f(*v) for v in points])
-                mesh.GetPointsAttr().Set(data,time)
-                mesh.GetExtentAttr().Set(UsdGeom.PointBased.ComputeExtent(data),time)
+                set_sample(mesh.GetPointsAttr(),data,time)
+                set_sample(mesh.GetExtentAttr(),UsdGeom.PointBased.ComputeExtent(data),time)
                 if normals is not None:
                     mesh.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
-                    mesh.GetNormalsAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*v) for v in normals]),time)
+                    set_sample(mesh.GetNormalsAttr(),Vt.Vec3fArray([Gf.Vec3f(*v) for v in normals]),time)
                 for target,source in (("diffuseColor","base_color"),("emissiveColor","emission_color")):
                     if target=="diffuseColor" and "_base_texture" in mat:continue
-                    shader.CreateInput(target,Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*floats(mat[source],3)),time)
+                    set_sample(shader.CreateInput(target,Sdf.ValueTypeNames.Color3f),Gf.Vec3f(*floats(mat[source],3)),time)
                 for key in ("metallic","roughness","ior"):
-                    shader.CreateInput(key,Sdf.ValueTypeNames.Float).Set(float(mat[key]),time)
+                    set_sample(shader.CreateInput(key,Sdf.ValueTypeNames.Float),float(mat[key]),time)
                 if float(mat["transmission_weight"])!=0:raise ValueError("USD preview transmission is not equivalent")
         if hashlib.sha256(scene.read_bytes()).hexdigest()!=digest:raise RuntimeError("Source changed")
         output.parent.mkdir(parents=True,exist_ok=True)
