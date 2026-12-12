@@ -13,14 +13,32 @@ def floats(s,n=None):
     if (n is not None and len(result)!=n) or not all(math.isfinite(v) for v in result):raise ValueError("Invalid numeric data")
     return result
 
-def read_frame(path):
+def read_frame(path,include_base_textures=False):
     root=ET.parse(path).getroot()
     if root.tag!="cycles":raise ValueError("Unexpected XML")
     camera=root.find("transform/camera")
     matrix=floats(root.find("transform").get("matrix"),16)
     groups={}
-    if root.findall("shader/image_texture"):raise ValueError("USD texture transfer not supported yet")
-    shaders={s.get("name"):s.find("principled_bsdf").attrib for s in root.findall("shader") if s.find("principled_bsdf") is not None}
+    shaders={}
+    for shader in root.findall("shader"):
+        bsdf=shader.find("principled_bsdf")
+        if bsdf is None:continue
+        mat=dict(bsdf.attrib)
+        textures=shader.findall("image_texture")
+        if textures:
+            if not include_base_textures:raise ValueError("USD texture transfer requires --include-base-textures")
+            if len(textures)!=1 or textures[0].get("name")!="tex0" or textures[0].get("colorspace")!="__builtin_srgb" or floats(mat["base_color"],3)!=[1.,1.,1.]:
+                raise ValueError("USD texture subset supports untinted sRGB base color only")
+            filename=Path(textures[0].get("filename",""))
+            if filename.is_absolute() or filename.suffix.lower()!=".png" or len(filename.parts)!=1:
+                raise ValueError("Expected local native PNG texture sidecar")
+            source=(path.parent/filename).resolve(strict=True)
+            if source.parent!=path.parent.resolve() or not source.is_file() or source.stat().st_size>64*1024*1024:
+                raise ValueError("Invalid texture sidecar")
+            raw=source.read_bytes()
+            if not raw.startswith(bytes.fromhex("89504e470d0a1a0a")):raise ValueError("Invalid PNG texture")
+            mat["_base_texture"]=str(source);mat["_base_sha"]=hashlib.sha256(raw).hexdigest()
+        shaders[shader.get("name")]=mat
     if any(float(s.get("subsurface_weight",0))>0 for s in shaders.values()):raise ValueError("USD preview subsurface transfer not supported yet")
     for item in root.findall("state"):
         name=item.get("shader");mesh=item.find("mesh")
@@ -35,7 +53,11 @@ def read_frame(path):
         if item.get('interpolation')=='smooth':
             n=floats(mesh.get('N'),len(points))
             normals=[(n[i],n[i+1],-n[i+2]) for i in range(0,len(n),3)]
-        groups[name]=(p,idx,counts,shaders[name],normals)
+        mat=dict(shaders[name])
+        if "_base_texture" in mat:
+            uv=floats(mesh.get("UV",""),len(p)*2)
+            mat["_uv"]=[(uv[i],uv[i+1]) for i in range(0,len(uv),2)]
+        groups[name]=(p,idx,counts,mat,normals)
     return camera.attrib,matrix,groups
 
 
@@ -53,7 +75,7 @@ def read_lights(path):
         lights.append(((p[0],p[1],-p[2]),power,radius))
     return lights
 
-def export(scene,output,renderer,first=0,last=0,include_lights=False):
+def export(scene,output,renderer,first=0,last=0,include_lights=False,include_base_textures=False):
     from pxr import Usd,UsdGeom,UsdShade,UsdLux,Gf,Vt,Sdf
     scene=Path(scene).resolve(strict=True);output=Path(output).resolve()
     renderer=Path(renderer).resolve(strict=True)
@@ -61,6 +83,9 @@ def export(scene,output,renderer,first=0,last=0,include_lights=False):
     settings=json.loads(scene.read_text())["render"]
     if not 0<=first<=last<settings["frames"] or last-first>=120:raise ValueError("Invalid range")
     digest=hashlib.sha256(scene.read_bytes()).hexdigest()
+    texture_dir=output.with_name(output.name+".textures")
+    if include_base_textures and texture_dir.exists():raise FileExistsError("Texture directory already exists")
+    texture_sources={}
     with tempfile.TemporaryDirectory(prefix="fusion-usd-") as t:
         tmp=Path(t)
         subprocess.run([str(renderer),"--cycles-xml",str(scene),str(tmp),str(first),str(last)],check=True,timeout=600)
@@ -76,7 +101,7 @@ def export(scene,output,renderer,first=0,last=0,include_lights=False):
         objects={}
         light_objects=[]
         for frame in range(first,last+1):
-            c,m,groups=read_frame(tmp/f"frame{frame:05d}.xml")
+            c,m,groups=read_frame(tmp/f"frame{frame:05d}.xml",include_base_textures)
             time=Usd.TimeCode(frame)
             if include_lights:
                 evaluated=read_lights(tmp/f"frame{frame:05d}.xml")
@@ -94,7 +119,7 @@ def export(scene,output,renderer,first=0,last=0,include_lights=False):
                     lamp.CreateIntensityAttr().Set(level,time)
                     lamp.CreateRadiusAttr().Set(radius,time)
                     lamp.CreateTreatAsPointAttr().Set(radius==0,time)
-            signatures={name:(tuple(idx),tuple(counts),len(p)) for name,(p,idx,counts,mat,normals) in groups.items()}
+            signatures={name:(tuple(idx),tuple(counts),len(p),mat.get("_base_sha"),tuple(mat.get("_uv",[]))) for name,(p,idx,counts,mat,normals) in groups.items()}
             if reference is None:reference=signatures
             elif signatures!=reference:raise ValueError("Changing topology or group structure not supported")
             # Matrix rows are local right, up, forward, position; USD camera faces -Z.
@@ -118,6 +143,26 @@ def export(scene,output,renderer,first=0,last=0,include_lights=False):
                     shader.CreateIdAttr("UsdPreviewSurface")
                     material.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(),"surface")
                     UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(material)
+                    if "_base_texture" in mat:
+                        digest_name=mat["_base_sha"]+".png"
+                        texture_sources[digest_name]=Path(mat["_base_texture"])
+                        if len(texture_sources)>32 or sum(p.stat().st_size for p in texture_sources.values())>256*1024*1024:
+                            raise ValueError("USD texture package budget exceeded")
+                        primvar=UsdGeom.PrimvarsAPI(mesh).CreatePrimvar("st",Sdf.ValueTypeNames.TexCoord2fArray,UsdGeom.Tokens.vertex)
+                        primvar.Set(Vt.Vec2fArray([Gf.Vec2f(*v) for v in mat["_uv"]]))
+                        reader=UsdShade.Shader.Define(stage,str(material.GetPath())+"/UV")
+                        reader.CreateIdAttr("UsdPrimvarReader_float2")
+                        reader.CreateInput("varname",Sdf.ValueTypeNames.Token).Set("st")
+                        reader.CreateOutput("result",Sdf.ValueTypeNames.Float2)
+                        texture=UsdShade.Shader.Define(stage,str(material.GetPath())+"/BaseTexture")
+                        texture.CreateIdAttr("UsdUVTexture")
+                        texture.CreateInput("file",Sdf.ValueTypeNames.Asset).Set(Sdf.AssetPath("./"+texture_dir.name+"/"+digest_name))
+                        texture.CreateInput("sourceColorSpace",Sdf.ValueTypeNames.Token).Set("sRGB")
+                        texture.CreateInput("wrapS",Sdf.ValueTypeNames.Token).Set("repeat")
+                        texture.CreateInput("wrapT",Sdf.ValueTypeNames.Token).Set("repeat")
+                        texture.CreateInput("st",Sdf.ValueTypeNames.Float2).ConnectToSource(reader.ConnectableAPI(),"result")
+                        texture.CreateOutput("rgb",Sdf.ValueTypeNames.Float3)
+                        shader.CreateInput("diffuseColor",Sdf.ValueTypeNames.Color3f).ConnectToSource(texture.ConnectableAPI(),"rgb")
                     objects[name]=(mesh,shader)
                 mesh,shader=objects[name]
                 data=Vt.Vec3fArray([Gf.Vec3f(*v) for v in points])
@@ -127,13 +172,30 @@ def export(scene,output,renderer,first=0,last=0,include_lights=False):
                     mesh.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
                     mesh.GetNormalsAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*v) for v in normals]),time)
                 for target,source in (("diffuseColor","base_color"),("emissiveColor","emission_color")):
+                    if target=="diffuseColor" and "_base_texture" in mat:continue
                     shader.CreateInput(target,Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*floats(mat[source],3)),time)
                 for key in ("metallic","roughness","ior"):
                     shader.CreateInput(key,Sdf.ValueTypeNames.Float).Set(float(mat[key]),time)
                 if float(mat["transmission_weight"])!=0:raise ValueError("USD preview transmission is not equivalent")
         if hashlib.sha256(scene.read_bytes()).hexdigest()!=digest:raise RuntimeError("Source changed")
         output.parent.mkdir(parents=True,exist_ok=True)
-        if not stage.GetRootLayer().Export(str(output)):raise RuntimeError("USD write failed")
+        if not texture_sources:
+            if not stage.GetRootLayer().Export(str(output)):raise RuntimeError("USD write failed")
+        else:
+            import shutil
+            with tempfile.TemporaryDirectory(prefix="usd-package-",dir=output.parent) as package:
+                package=Path(package);staged=package/texture_dir.name;staged.mkdir()
+                for name,source in texture_sources.items():
+                    data=source.read_bytes()
+                    if hashlib.sha256(data).hexdigest()+".png"!=name:raise RuntimeError("Texture changed")
+                    (staged/name).write_bytes(data)
+                if not stage.GetRootLayer().Export(str(package/output.name)):raise RuntimeError("USD write failed")
+                if output.exists() or texture_dir.exists():raise FileExistsError("Output package exists")
+                staged.rename(texture_dir)
+                try:(package/output.name).rename(output)
+                except OSError:
+                    shutil.rmtree(texture_dir)
+                    raise
     return output
 
 if __name__=="__main__":
@@ -141,4 +203,5 @@ if __name__=="__main__":
     p.add_argument("scene");p.add_argument("output");p.add_argument("--renderer",default="build/FusionDocumentRender")
     p.add_argument("--first",type=int,default=0);p.add_argument("--last",type=int,default=0)
     p.add_argument("--include-lights",action="store_true")
-    a=p.parse_args();print(export(a.scene,a.output,a.renderer,a.first,a.last,a.include_lights))
+    p.add_argument("--include-base-textures",action="store_true",help="Export untinted sRGB PNG base color and UVs")
+    a=p.parse_args();print(export(a.scene,a.output,a.renderer,a.first,a.last,a.include_lights,a.include_base_textures))
