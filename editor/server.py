@@ -10,6 +10,7 @@ import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
+from ai_scene import generate_scene
 
 MAX_BODY = 2 * 1024 * 1024
 MAX_WORK = 100_000_000
@@ -108,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_host() or self.headers.get("Origin") != "http://" + self.server.expected_host or not secrets.compare_digest(self.headers.get("X-Fusion-Token", ""), self.server.token):
             return self.error(403, "Only the local editor may render")
-        if self.path != "/api/render":
+        if self.path not in ("/api/render", "/api/generate"):
             return self.error(404, "Not found")
         if self.headers.get_content_type() != "application/json":
             return self.error(415, "Expected JSON")
@@ -117,27 +118,38 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < n <= MAX_BODY:
                 return self.error(413, "Scene exceeds size limit")
             doc = json.loads(self.rfile.read(n))
-            validate_scene(doc)
+            if self.path == "/api/render":
+                validate_scene(doc)
+            elif not isinstance(doc, dict) or not isinstance(doc.get("prompt"), str):
+                raise ValueError("Expected prompt")
         except (ValueError, TypeError, RecursionError):
             return self.error(400, "Invalid scene or preview limits exceeded")
         if not BUSY.acquire(blocking=False):
             return self.error(429, "Another render is active")
         try:
+            if self.path == "/api/generate":
+                if not self.server.model_endpoint:
+                    return self.error(503, "Local AI model is not configured")
+                generated = generate_scene(doc["prompt"], self.server.model_endpoint, self.server.model_name)
+                validate_scene(generated)
+                return self.send_data(200, json.dumps(generated, allow_nan=False).encode(), "application/json")
             video = render_mp4(doc, self.server.renderer)
             self.send_data(200, video, "video/mp4")
         except subprocess.TimeoutExpired:
             self.error(504, "Render exceeded time limit; reduce samples or frames")
         except (ValueError, OSError, subprocess.CalledProcessError):
-            self.error(422, "Native render failed; verify scene settings")
+            self.error(422, "Generation or rendering failed; verify local model and scene settings")
         finally:
             BUSY.release()
 
-def make_server(renderer, port=8000):
+def make_server(renderer, port=8000, model_endpoint=None, model_name="local"):
     renderer = Path(renderer).resolve(strict=True)
     if not renderer.is_file() or not os.access(renderer, os.X_OK):
         raise ValueError("Native renderer is not executable")
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.renderer = renderer
+    server.model_endpoint = model_endpoint
+    server.model_name = model_name
     server.expected_host = f"127.0.0.1:{server.server_port}"
     server.token = secrets.token_urlsafe(32)
     return server
@@ -146,7 +158,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--renderer", default="build/FusionDocumentRender")
     p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--model-endpoint", default=None)
+    p.add_argument("--model-name", default="local")
     args = p.parse_args()
-    with make_server(args.renderer, args.port) as server:
+    with make_server(args.renderer, args.port, args.model_endpoint, args.model_name) as server:
         print("Fusion3D editor: http://" + server.expected_host, flush=True)
         server.serve_forever()
