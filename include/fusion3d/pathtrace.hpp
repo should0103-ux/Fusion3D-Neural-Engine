@@ -12,17 +12,27 @@ inline V3 times(V3 a,float b){return {a.x*b,a.y*b,a.z*b};}
 inline V3 mul(V3 a,V3 b){return {a.x*b.x,a.y*b.y,a.z*b.z};}
 inline V3 reflect(V3 d,V3 n){return sub(d,times(n,2*dot(d,n)));}
 struct Ray{V3 origin,direction;};
-struct Surface{V3 albedo{.8f,.8f,.8f};float metallic=0,roughness=.5f;std::shared_ptr<const Texture> colorMap,roughnessMap,metallicMap;};
+struct Surface{V3 albedo{.8f,.8f,.8f};float metallic=0,roughness=.5f;std::shared_ptr<const Texture> colorMap,roughnessMap,metallicMap,normalMap;float normalStrength=1;V3 emission{};};
 struct Sphere{V3 center;float radius;Surface material;};
 struct Triangle{V3 a,b,c;Surface material;std::array<std::array<float,2>,3> uv{};};
-struct RayHit{float t=1e30f;V3 normal{};Surface material{};};
-struct PointLight{V3 position{-3,5,-4};V3 power{65,62,55};};
+struct RayHit{float t=1e30f;V3 normal{};Surface material{};V3 geometricNormal{};};
+struct PointLight{V3 position{-3,5,-4};V3 power{65,62,55};float radius=0;};
 inline float srgbLinear(unsigned char b){float v=b/255.f;return v<=.04045f?v/12.92f:std::pow((v+.055f)/1.055f,2.4f);}
 inline Surface sampleSurface(Surface s,float u,float v){
  if(s.colorMap){auto c=s.colorMap->sample(u,v);s.albedo=mul(s.albedo,{srgbLinear(c.r),srgbLinear(c.g),srgbLinear(c.b)});}
  if(s.roughnessMap)s.roughness*=s.roughnessMap->sample(u,v).r/255.f;
  if(s.metallicMap)s.metallic*=s.metallicMap->sample(u,v).r/255.f;
  return s;
+}
+inline V3 mappedNormal(const Surface& s,float u,float v,V3 n,V3 tangent,V3 bitangent){
+ if(!s.normalMap||s.normalStrength==0)return n;
+ auto t=sub(tangent,times(n,dot(tangent,n)));
+ if(dot(t,t)<1e-12f)return n;
+ t=unit(t);auto b=cross(n,t);if(dot(b,bitangent)<0)b=times(b,-1);
+ auto c=s.normalMap->sample(u,v);
+ float x=(2*c.r/255.f-1)*s.normalStrength,y=(2*c.g/255.f-1)*s.normalStrength,z=std::max(.001f,2*c.b/255.f-1);
+ auto normal=plus(plus(times(t,x),times(b,y)),times(n,z));
+ return unit(normal);
 }
 class RayWorld{
  struct Bounds {
@@ -67,8 +77,15 @@ class RayWorld{
    float t=dot(e2,k)/det;if(t<.001f||t>=h.t)return false;
    auto raw=cross(e1,e2);if(dot(raw,raw)<1e-12f)return false;
    auto n=unit(raw);float w=1-u-b;
-   auto surface=sampleSurface(q.material,w*q.uv[0][0]+u*q.uv[1][0]+b*q.uv[2][0],w*q.uv[0][1]+u*q.uv[1][1]+b*q.uv[2][1]);
-   h={t,dot(n,r.direction)>0?times(n,-1):n,std::move(surface)};return true;
+   float tu=w*q.uv[0][0]+u*q.uv[1][0]+b*q.uv[2][0],tv=w*q.uv[0][1]+u*q.uv[1][1]+b*q.uv[2][1];
+   auto surface=sampleSurface(q.material,tu,tv);auto shading=n;
+   if(surface.normalMap){
+    float du1=q.uv[1][0]-q.uv[0][0],dv1=q.uv[1][1]-q.uv[0][1],du2=q.uv[2][0]-q.uv[0][0],dv2=q.uv[2][1]-q.uv[0][1],uvDet=du1*dv2-du2*dv1;
+    if(std::abs(uvDet)>1e-8f)shading=mappedNormal(surface,tu,tv,n,times(sub(times(e1,dv2),times(e2,dv1)),1/uvDet),times(sub(times(e2,du1),times(e1,du2)),1/uvDet));
+   }
+   if(dot(n,r.direction)>0){n=times(n,-1);shading=times(shading,-1);}
+   if(dot(shading,r.direction)>=0)shading=n;
+   h={t,shading,std::move(surface),n};return true;
  }
  bool traverse(int i,Ray r,RayHit& h)const{
   const auto& n=nodes[i];if(!n.bounds.intersects(r,h.t))return false;
@@ -84,8 +101,9 @@ public:
  std::vector<Sphere> spheres;
  std::vector<Triangle> triangles;
  PointLight light;
+ std::vector<PointLight> additionalLights;
  void addMesh(const Mesh& mesh,const Transform& transform,Surface material){
-  bool textured=material.colorMap||material.roughnessMap||material.metallicMap;
+  bool textured=material.colorMap||material.roughnessMap||material.metallicMap||material.normalMap;
   if(textured&&mesh.uv.size()!=mesh.vertices.size())throw std::invalid_argument("Texture requires UVs");
   if(textured)for(auto uv:mesh.uv)if(!std::isfinite(uv[0])||!std::isfinite(uv[1])||std::abs(uv[0])>1e6f||std::abs(uv[1])>1e6f)throw std::invalid_argument("Invalid texture UV");
   for(auto f:mesh.faces){
@@ -104,7 +122,11 @@ public:
    if(t<.001f||t>=h.t)continue;
    auto n=times(sub(plus(r.origin,times(r.direction,t)),s.center),1/s.radius);
    float u=.5f+std::atan2(n.z,n.x)/6.2831853f,v=.5f+std::asin(std::clamp(n.y,-1.f,1.f))/3.14159265f;
-   h={t,dot(n,r.direction)>0?times(n,-1):n,sampleSurface(s.material,u,v)};found=true;
+   auto material=sampleSurface(s.material,u,v);auto tangent=V3{-n.z,0,n.x};
+   auto shading=mappedNormal(material,u,v,n,tangent,cross(tangent,n));
+   if(dot(n,r.direction)>0){n=times(n,-1);shading=times(shading,-1);}
+   if(dot(shading,r.direction)>=0)shading=n;
+   h={t,shading,std::move(material),n};found=true;
   }
   if(!nodes.empty()&&builtCount==triangles.size())found=traverse(0,r,h)||found;
   else for(const auto& q:triangles)found=triangleHit(q,r,h)||found;
@@ -121,21 +143,44 @@ inline V3 sky(V3 d){float t=std::clamp(d.y*.5f+.5f,0.f,1.f);return plus(times({.
 inline V3 trace(const RayWorld& world,Ray r,int depth,std::mt19937& rng){
  if(depth<=0)return {};
  RayHit h;if(!world.hit(r,h))return sky(r.direction);
- auto p=plus(r.origin,times(r.direction,h.t)),o=plus(p,times(h.normal,.002f));
+ auto p=plus(r.origin,times(r.direction,h.t)),o=plus(p,times(h.geometricNormal,.002f));
  auto m=h.material;float metal=std::clamp(m.metallic,0.f,1.f),rough=std::clamp(m.roughness,0.f,1.f);
- auto delta=sub(world.light.position,p);float d2=dot(delta,delta);V3 direct{};
- if(d2>.0001f){
-  float d=std::sqrt(d2);auto l=times(delta,1/d);RayHit shadow;shadow.t=d-.003f;
-  if(dot(h.normal,l)>0&&!world.hit({o,l},shadow)){
-   direct=times(mul(m.albedo,world.light.power),(1-metal)*dot(h.normal,l)/(3.14159265f*d2));
+ auto view=times(r.direction,-1);V3 direct{};
+ auto illuminate=[&](const PointLight& lamp){
+  auto target=lamp.position;
+  if(lamp.radius>0){
+   auto axis=sub(p,target);if(dot(axis,axis)>1e-10f){
+    axis=unit(axis);auto x=unit(cross(std::abs(axis.y)<.9f?V3{0,1,0}:V3{1,0,0},axis)),y=cross(axis,x);
+    float radius=lamp.radius*std::sqrt(random01(rng)),phi=6.2831853f*random01(rng);
+    target=plus(target,plus(times(x,radius*std::cos(phi)),times(y,radius*std::sin(phi))));
+   }
   }
- }
+  auto delta=sub(target,p);float d2=dot(delta,delta);if(d2<=.0001f)return;
+  float d=std::sqrt(d2);auto l=times(delta,1/d);
+  float nl=std::max(0.f,dot(h.normal,l)),nv=std::max(0.f,dot(h.normal,view));
+  if(nl<=0||nv<=0||dot(h.geometricNormal,l)<=0)return;
+  RayHit shadow;shadow.t=d-.003f;if(world.hit({o,l},shadow))return;
+  V3 f0=plus(times({.04f,.04f,.04f},1-metal),times(m.albedo,metal)),F=f0,spec{};
+  auto hv=plus(view,l);
+  if(dot(hv,hv)>1e-12f){
+   auto half=unit(hv);float nh=std::max(0.f,dot(h.normal,half)),vh=std::clamp(dot(view,half),0.f,1.f);
+   float a=std::max(.04f,rough);a*=a;float a2=a*a,denom=nh*nh*(a2-1)+1;
+   float D=a2/(3.14159265f*denom*denom);
+   float k=(rough+1)*(rough+1)/8;auto G1=[&](float x){return x/(x*(1-k)+k);};
+   F=plus(f0,times(sub({1,1,1},f0),std::pow(1-vh,5.f)));
+   spec=times(F,D*G1(nl)*G1(nv)/std::max(.00001f,4*nl*nv));
+  }
+  auto diffuse=times(mul(m.albedo,sub({1,1,1},F)),(1-metal)/3.14159265f);
+  direct=plus(direct,times(mul(plus(diffuse,spec),lamp.power),nl/d2));
+ };
+ illuminate(world.light);for(const auto& light:world.additionalLights)illuminate(light);
  V3 direction;
  if(random01(rng)<metal){
   auto mirror=reflect(r.direction,h.normal);direction=unit(plus(times(mirror,1-rough*rough),times(hemisphere(h.normal,rng),rough*rough)));
   if(dot(direction,h.normal)<=0)direction=mirror;
  }else direction=hemisphere(h.normal,rng);
- return plus(direct,mul(m.albedo,trace(world,{o,direction},depth-1,rng)));
+ if(dot(direction,h.geometricNormal)<=0)direction=hemisphere(h.geometricNormal,rng);
+ return plus(m.emission,plus(direct,mul(m.albedo,trace(world,{o,direction},depth-1,rng))));
 }
 inline std::vector<RGB> rayImage(const RayWorld& input,const CinematicCamera& camera,int w,int h,int samples,unsigned workers=0){
  if(w<1||h<1||w>4096||h>4096||samples<1||samples>1024||!(camera.verticalFov>1&&camera.verticalFov<179))throw std::invalid_argument("Ray render settings");
