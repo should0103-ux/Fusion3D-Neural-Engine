@@ -234,3 +234,11 @@ endif()
 add_test(NAME RetargetAndJointAttachment COMMAND RetargetAttachmentTest)
 
 add_test(NAME AttachedMotionVideo COMMAND FusionDocumentRender ${CMAKE_SOURCE_DIR}/assets/scenes/attached-motion.json attached-frames)
+
+add_executable(FusionVisualHull src/renderer/visual_hull.cpp)
+target_include_directories(FusionVisualHull PRIVATE include)
+target_link_libraries(FusionVisualHull PRIVATE PNG::PNG nlohmann_json::nlohmann_json)
+add_executable(VisualHullTest tests/visual_hull_test.cpp)
+target_include_directories(VisualHullTest PRIVATE include)
+target_link_libraries(VisualHullTest PRIVATE PNG::PNG)
+add_test(NAME VisualHullGeometry COMMAND VisualHullTest)

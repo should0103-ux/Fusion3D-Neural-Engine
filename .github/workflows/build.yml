@@ -88,6 +88,12 @@ jobs:
           python3 scripts/mux-dialogue.py fusion-mouth-motion.mp4 test-dialogue.wav fusion-dialogue-mux.mp4
           ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 fusion-dialogue-mux.mp4 | grep -x aac
           ffmpeg -v error -i fusion-dialogue-mux.mp4 -f null -
+      - name: Test calibrated silhouette reconstruction
+        run: |
+          python3 scripts/reconstruction_fixture.py build/FusionVisualHull build/FusionDocumentRender build/reconstruction
+          cp build/reconstruction/reconstruction.mp4 fusion-reconstruction.mp4
+          cp build/reconstruction/reconstructed.obj fusion-reconstructed.obj
+          ffmpeg -v error -i fusion-reconstruction.mp4 -f null -
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -113,5 +119,7 @@ jobs:
             fusion-attached-motion.mp4
             fusion-mouth-motion.mp4
             fusion-dialogue-mux.mp4
+            fusion-reconstruction.mp4
+            fusion-reconstructed.obj
           retention-days: 7
           if-no-files-found: error

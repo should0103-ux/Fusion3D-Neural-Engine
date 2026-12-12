@@ -15,3 +15,5 @@ Each module requires automated tests and documented limitations. Photorealism an
 - Quality: representative original scenes with detailed humans, cloth, hair, skin, realistic illumination and consistent assets. Compare with authorized reference material using visual review and objective measurements where meaningful. Do not label the engine production-ready or claim superiority before passing these benchmarks.
 - Generative controls: editable output geometry, rigs and camera tracks rather than only flattened generated video. Verify real model inference separately from protocol mocks.
 - Delivery: benchmark render speed, memory, available hardware, video export and editing workflow on supported devices. Unverified features remain open requirements; no performance or quality guarantee before testing.
+
+Calibrated silhouette visual hull is an initial image-to-mesh milestone; neural reconstruction and real reference evaluation remain open.
