@@ -82,6 +82,39 @@ def main():
                 camera.data.dof.focus_distance=(target-camera.location).length
                 for prop in ("location","rotation_euler"):camera.keyframe_insert(data_path=prop,frame=frame)
                 for prop in ("lens","dof.focus_distance"):camera.data.keyframe_insert(data_path=prop,frame=frame)
+    # Projection must use the final render aspect ratio, not Blender's default.
+    scene.render.resolution_x=192;scene.render.resolution_y=256;scene.render.resolution_percentage=100
+    def projected_bounds(frame):
+        scene.frame_set(frame)
+        graph=bpy.context.evaluated_depsgraph_get()
+        projected=[]
+        for mesh in meshes:
+            evaluated=mesh.evaluated_get(graph)
+            projected.extend(world_to_camera_view(scene,scene.camera,evaluated.matrix_world @ Vector(v)) for v in evaluated.bound_box)
+        if not projected or not all(math.isfinite(x) for v in projected for x in v) or min(v.z for v in projected)<=0:
+            raise RuntimeError("Character behind camera or invalid projection")
+        bounds=[min(v.x for v in projected),min(v.y for v in projected),max(v.x for v in projected),max(v.y for v in projected)]
+        return {"frame":frame,"camera":scene.camera.name,"normalized_bounds":bounds,
+                "height_fraction":bounds[3]-bounds[1],"width_fraction":bounds[2]-bounds[0]}
+    fit_records=[]
+    if a.cinematic:
+        # Preserve the relative zoom and dolly animation, only widen the lens if needed.
+        # Sample every integer output frame, with 1% extra guard beyond acceptance margin.
+        for camera,begin,end in ((cam1,1,split-1),(cam2,split,a.frames)):
+            original_lenses=[]
+            for frame in (begin,end):
+                scene.frame_set(frame);original_lenses.append(camera.data.lens)
+            for attempt in range(9):
+                factor=.92**attempt
+                for frame,lens in zip((begin,end),original_lenses):
+                    scene.frame_set(frame);camera.data.lens=lens*factor
+                    camera.data.keyframe_insert(data_path="lens",frame=frame)
+                bounds=[projected_bounds(frame) for frame in range(begin,end+1)]
+                if all(min(v["normalized_bounds"][:2])>=.03 and max(v["normalized_bounds"][2:])<=.97 for v in bounds):
+                    fit_records.append({"camera":camera.name,"lens_scale":factor,"attempts":attempt+1})
+                    break
+            else:
+                raise RuntimeError("Unable to fit character inside cinematic margins")
     def camera_state(frame):
         scene.frame_set(frame)
         c=scene.camera
@@ -103,19 +136,9 @@ def main():
     scene.render.filepath="//frames/frame"
     bpy.ops.wm.save_as_mainfile(filepath=str(out/"character.blend"))
     (out/"frames").mkdir()
-    framing=[]
+    framing=[projected_bounds(frame) for frame in range(1,a.frames+1)]
     for frame in range(1,a.frames+1):
         scene.frame_set(frame)
-        graph=bpy.context.evaluated_depsgraph_get()
-        projected=[]
-        for mesh in meshes:
-            evaluated=mesh.evaluated_get(graph)
-            projected.extend(world_to_camera_view(scene,scene.camera,evaluated.matrix_world @ Vector(v)) for v in evaluated.bound_box)
-        if not projected or not all(math.isfinite(x) for v in projected for x in v) or min(v.z for v in projected)<=0:
-            raise RuntimeError("Character behind camera or invalid projection")
-        bounds=[min(v.x for v in projected),min(v.y for v in projected),max(v.x for v in projected),max(v.y for v in projected)]
-        framing.append({"frame":frame,"camera":scene.camera.name,"normalized_bounds":bounds,
-                        "height_fraction":bounds[3]-bounds[1],"width_fraction":bounds[2]-bounds[0]})
         scene.render.filepath=str(out/"frames"/f"frame{frame:05d}.png")
         bpy.ops.render.render(write_still=True)
     if sha(source)!=original:raise RuntimeError("Input modified")
@@ -124,7 +147,7 @@ def main():
             "armature_count":len(rigs),"bone_count":sum(len(o.data.bones) for o in rigs),"action_count":len(bpy.data.actions),
             "material_count":len(bpy.data.materials),"packed_images":sum(bool(i.packed_file) for i in bpy.data.images),
             "frame_count":a.frames,"fps":24,"shot_cut":split,"bone_motion_max":motion,
-            "cinematic_camera_motion":a.cinematic,"camera_states":states,"projected_character_bounds":framing,
+            "cinematic_camera_motion":a.cinematic,"camera_states":states,"projected_character_bounds":framing,"auto_framing":fit_records,
             "source_asset_based":True,"human_generated_from_prompt":False,"visual_quality_human_reviewed":False}
     (out/"report.json").write_text(json.dumps(report,indent=2))
 if __name__=="__main__":main()
