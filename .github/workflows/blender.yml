@@ -6,6 +6,7 @@ on:
       - '.github/workflows/blender.yml'
       - 'scripts/blender_bridge.py'
       - 'scripts/blender_acceptance.py'
+      - 'scripts/blender_character*.py'
       - 'scripts/usd_export.py'
       - 'include/fusion3d/cycles_xml.hpp'
 permissions:
@@ -54,6 +55,17 @@ jobs:
       - name: Reopen editable Blender scene in a fresh process
         run: |
           blender-4.5.3-linux-x64/blender -b blender-output/scene.blend --python-exit-code 1 --python-expr "import bpy; assert len([o for o in bpy.context.scene.objects if o.type == 'MESH']) == 2; assert bpy.context.scene.camera is not None"
+      - name: Install video encoder
+        run: sudo apt-get install -y ffmpeg
+      - name: Download separately licensed clothed character
+        run: |
+          curl --fail --location --retry 3 'https://www.innerscene.com/api/library/idle-standing-sam-3d-person-animated-1f9f1217/download' -o sam.glb
+          sha256sum sam.glb
+      - name: Render editable character studio in actual Blender
+        run: |
+          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_character_studio.py -- sam.glb character-studio
+          python scripts/blender_character_acceptance.py character-studio
+          blender-4.5.3-linux-x64/blender -b character-studio/character.blend --python-exit-code 1 --python-expr "import bpy; assert any(o.type == 'ARMATURE' for o in bpy.context.scene.objects); assert len(bpy.context.scene.timeline_markers) == 2; assert bpy.data.actions"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -63,5 +75,6 @@ jobs:
             blender-output/
             interchange-lit.usda
             blender-lit/
+            character-studio/
           retention-days: 7
           if-no-files-found: error
