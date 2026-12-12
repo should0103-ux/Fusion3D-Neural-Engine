@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "061770e12b46a5462c8f08508839cfd80b1d9551",
+  "as_of_commit": "9b3ce6254a791aea7466b06e94dc0b073243a7ab",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -43,7 +43,7 @@
       "id": "G07",
       "title": "Character rigging, IK, retargeting and motion",
       "score": 1,
-      "evidence": "Native IK limb rendering passed 48997816879; bounded single-person video pose capture and explicit initial-anchor IK mapping added, CI 48999009821 pending; natural multi-character motion remains open."
+      "evidence": "Native IK rendering passed 48997816879; actual video-mode pose inference (repeated still fixture) and explicit anchor alignment regression passed 48999009821; natural motion remains unverified."
     },
     {
       "id": "G08",
@@ -73,7 +73,7 @@
       "id": "G12",
       "title": "Realistic human character generation",
       "score": 0,
-      "evidence": "No verified end-to-end realistic human mesh, skin, hair and automatic rig creation"
+      "evidence": "Clothed human GLB asset studio integration implemented; this imports an existing rigged character, not automatic generation. Automatic realistic human mesh, skin, hair and rig creation remain unverified."
     },
     {
       "id": "G13",
@@ -97,7 +97,7 @@
       "id": "G16",
       "title": "Persistent world and character continuity",
       "score": 1,
-      "evidence": "Pinned worlds and single-object identity full CI passed; grouped body/hair identity independent-tools and production jobs passed 48998571223, full run pending; automatic semantic continuity remains open."
+      "evidence": "Pinned worlds, single-object and grouped body/hair identity full CI passed 48998154973 and 48998571223; automatic semantic continuity remains open."
     },
     {
       "id": "G17",
@@ -121,7 +121,7 @@
       "id": "G20",
       "title": "Final quality, stability and performance acceptance",
       "score": 0,
-      "evidence": "No representative original realistic human production benchmark, comparative quality validation, physical GPU or device acceptance"
+      "evidence": "Original two-shot studio sequence using a separately licensed clothed rigged human asset, technical frame/rig/MP4 and editable blend reopen test implemented; Blender CI 49000958386 queued. Subjective realism, physical GPU and production acceptance not verified."
     }
   ],
   "points": 19,
@@ -153,14 +153,15 @@
     48998154973,
     48998487594,
     48998487623,
-    48998901129
-  ],
-  "pending_runs": [
+    48998901129,
     48998571223,
     48998901120,
     48999009821,
-    48999009815,
     48999015565
+  ],
+  "pending_runs": [
+    49000958386,
+    49000958272
   ],
   "failed_runs": [
     48992379379
