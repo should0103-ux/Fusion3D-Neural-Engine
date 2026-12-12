@@ -1,4 +1,4 @@
-import {clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera,cameraPose,transformVertex} from "./scene.mjs";
+import {clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera,cameraPose,transformVertex,hairGuidePoints} from "./scene.mjs";
 const el=id=>document.getElementById(id),canvas=el("preview"),ctx=canvas.getContext("2d");
 let scene=defaultScene(),selected=0,playing=false,start=0,handle=0;
 const time=()=>Number(el("time").value), duration=()=>Math.max(0,(scene.render.frames-1)/scene.render.fps);
@@ -18,6 +18,14 @@ function draw(){
   const ob=scene.objects[i],p=sample(ob.position,t,[0,0,0]),color=linearHex(sample(ob.material?.albedo,t,[.6,.6,.6]).map(v=>Math.max(0,Math.min(1,v))));
   if(ob.type==="sphere"){let q=project(p);if(q)items.push({q,rad:Math.max(2,focal*ob.radius/q[2]),i,color});}
   else if(ob.type==="quad"&&Array.isArray(ob.vertices)){const pts=ob.vertices.map(project);if(pts.every(Boolean))items.push({q:pts[0],pts,i,color});}
+  else if(ob.type==="hair"&&Array.isArray(ob.strands)){
+   const rotation=sample(ob.rotation,t,[0,0,0]),scale=sample(ob.scale,t,[1,1,1]);
+   const stride=Math.max(1,Math.ceil(ob.strands.length/1000));
+   for(let j=0;j<ob.strands.length;j+=stride){
+    const pts=hairGuidePoints(ob,t,j).map(v=>project(transformVertex(v,p,rotation,scale)));
+    for(let k=1;k<pts.length;k++)if(pts[k-1]&&pts[k])items.push({q:pts[k],line:[pts[k-1],pts[k]],i,color});
+   }
+  }
   else if(ob.type==="mesh"&&Array.isArray(ob.vertices)&&Array.isArray(ob.faces)&&ob.faces.length<=20000){
    const rotation=sample(ob.rotation,t,[0,0,0]),scale=sample(ob.scale,t,[1,1,1]);
    const world=ob.vertices.map(v=>transformVertex(v,p,rotation,scale)),projected=world.map(project);
@@ -34,7 +42,8 @@ function draw(){
  items.sort((a,b)=>b.q[2]-a.q[2]);
  for(const a of items){
   ctx.beginPath();ctx.strokeStyle=a.i===selected?"#e3f5ff":"#5e7087";ctx.lineWidth=a.i===selected?3:1;
-  if(a.pts){a.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=a.color;ctx.fill();}
+  if(a.line){ctx.strokeStyle=a.i===selected?"#e3f5ff":a.color;ctx.lineWidth=1;ctx.moveTo(a.line[0][0],a.line[0][1]);ctx.lineTo(a.line[1][0],a.line[1][1]);}
+  else if(a.pts){a.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=a.color;ctx.fill();}
   else if(a.placeholder){ctx.rect(a.q[0]-a.rad,a.q[1]-a.rad,a.rad*2,a.rad*2);ctx.fillStyle=a.color;ctx.fill();}
   else{ctx.arc(a.q[0],a.q[1],Math.min(2000,a.rad),0,Math.PI*2);let g=ctx.createRadialGradient(a.q[0]-a.rad*.25,a.q[1]-a.rad*.3,0,a.q[0],a.q[1],a.rad);g.addColorStop(0,"#f4f7ff");g.addColorStop(.4,a.color);g.addColorStop(1,"#17212e");ctx.fillStyle=g;ctx.fill();}
   ctx.stroke();
@@ -46,9 +55,11 @@ function sync(){
  const t=sceneTime(),ob=current(),mat=ob?.material??{},{camera:cam,time:ct}=activeCamera(scene,t);
  el("time").max=duration();el("timeLabel").textContent=time().toFixed(2)+" s";
  el("objects").replaceChildren(...scene.objects.map((o,i)=>new Option(o.name??o.type+" "+(i+1),i)));el("objects").value=String(selected);
- setVec("position",sample(ob?.position,t,[0,0,0]));el("radius").value=ob?.radius??1;el("radius").disabled=ob?.type!=="sphere";
+ setVec("position",sample(ob?.position,t,[0,0,0]));el("radius").value=ob?.type==="hair"?sample(ob.radius,t,.012):ob?.radius??1;el("radius").disabled=!["sphere","hair"].includes(ob?.type);
+ setVec("wind",sample(ob?.wind,t,[0,0,0]));el("wind").querySelectorAll("input").forEach(e=>e.disabled=ob?.type!=="hair");
+ el("tipRatio").value=ob?.tipRatio??.15;el("hairFrequency").value=ob?.frequency??2;for(const id of ["tipRatio","hairFrequency"])el(id).disabled=ob?.type!=="hair";
  for(const [id,def] of [["rotation",[0,0,0]],["scale",[1,1,1]]]){
-  setVec(id,sample(ob?.[id],t,def));el(id).querySelectorAll("input").forEach(e=>e.disabled=ob?.type!=="mesh");
+  setVec(id,sample(ob?.[id],t,def));el(id).querySelectorAll("input").forEach(e=>e.disabled=!["mesh","hair"].includes(ob?.type));
  }
  el("color").value=linearHex(sample(mat.albedo,t,[.8,.8,.8]).map(x=>Math.max(0,Math.min(1,x))));
  el("metal").value=sample(mat.metallic,t,0);el("rough").value=sample(mat.roughness,t,.5);
@@ -71,8 +82,11 @@ el("objects").onchange=action(()=>{selected=Number(el("objects").value);});
 el("add").onclick=action(()=>{scene.objects.push({type:"sphere",name:"Sphere "+(scene.objects.length+1),position:[0,0,0],radius:.7,material:{albedo:[.4,.5,.65],roughness:.5,metallic:0}});selected=scene.objects.length-1;});
 el("remove").onclick=action(()=>{if(current())scene.objects.splice(selected,1);selected=Math.max(0,Math.min(selected,scene.objects.length-1));});
 el("position").onchange=action(()=>{if(current())track(current(),"position",readVec("position"),[0,0,0]);});
-for(const [id,def] of [["rotation",[0,0,0]],["scale",[1,1,1]]])el(id).onchange=action(()=>{if(current()?.type==="mesh")track(current(),id,readVec(id),def);});
-el("radius").onchange=action(()=>{if(current()?.type==="sphere")current().radius=number("radius",.01,1000);});
+for(const [id,def] of [["rotation",[0,0,0]],["scale",[1,1,1]]])el(id).onchange=action(()=>{if(["mesh","hair"].includes(current()?.type))track(current(),id,readVec(id),def);});
+el("radius").onchange=action(()=>{if(current()?.type==="sphere")current().radius=number("radius",.01,1000);else if(current()?.type==="hair")track(current(),"radius",number("radius",.0001,1),.012);});
+el("wind").onchange=action(()=>{if(current()?.type==="hair")track(current(),"wind",readVec("wind"),[0,0,0]);});
+el("tipRatio").onchange=action(()=>{if(current()?.type==="hair")current().tipRatio=number("tipRatio",.001,1);});
+el("hairFrequency").onchange=action(()=>{if(current()?.type==="hair")current().frequency=number("hairFrequency",0,30);});
 for(const [id,k,def,read] of [["color","albedo",[.8,.8,.8],()=>hexLinear(el("color").value)],["metal","metallic",0,()=>number("metal",0,1)],["rough","roughness",.5,()=>number("rough",0,1)]]){
  el(id).onchange=action(()=>{if(current()){current().material??={};track(current().material,k,read(),def);}});
 }
