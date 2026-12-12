@@ -65,7 +65,21 @@ def validate_scene(doc):
             v, f = obj.get("vertices"), obj.get("faces")
             if not isinstance(v, list) or not isinstance(f, list) or len(v) > 20000:
                 raise ValueError("Invalid inline mesh")
-            triangles += len(f)
+            count = len(f)
+            modifiers = obj.get("modifiers", [])
+            if not isinstance(modifiers,list) or len(modifiers)>8:
+                raise ValueError("Invalid modifiers")
+            for modifier in modifiers:
+                if not isinstance(modifier,dict) or modifier.get("type") not in ("cleanup","smooth","subdivide"):
+                    raise ValueError("Unknown mesh modifier")
+                if modifier["type"] == "subdivide":
+                    levels=modifier.get("levels",1)
+                    if type(levels) is not int or not 1<=levels<=3:
+                        raise ValueError("Invalid subdivision")
+                    count *= 4**levels
+                if count>20000:
+                    raise ValueError("Modified mesh exceeds preview budget")
+            triangles += count
         if triangles > 20000:
             raise ValueError("Maximum 20,000 preview triangles")
     return r

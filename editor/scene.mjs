@@ -72,3 +72,24 @@ export function hairGuidePoints(ob,t,index){
  return guide.map((p,i)=>{const u=i/(guide.length-1),motion=u*u*Math.sin(t*frequency*2*Math.PI+(index%1024)*.61803399);
  return p.map((v,j)=>v+wind[j]*motion);});
 }
+
+export function vertexOffset(ob,index,t){
+ return (ob.vertexEdits??[]).filter(e=>e.index===index).reduce((sum,e)=>sum.map((v,i)=>v+sample(e.offset,t,[0,0,0])[i]),[0,0,0]);
+}
+export function editedVertices(ob,t){
+ const vertices=ob.vertices.map(v=>v.slice());
+ for(const e of ob.vertexEdits??[]){
+  if(!Number.isInteger(e.index)||e.index<0||e.index>=vertices.length)throw Error("Invalid vertex index");
+  const delta=sample(e.offset,t,[0,0,0]);
+  vertices[e.index]=vertices[e.index].map((v,i)=>v+delta[i]);
+ }
+ return vertices;
+}
+export function editVertex(ob,index,t,offset,animate){
+ if(!Array.isArray(ob.vertices)||!Number.isInteger(index)||index<0||index>=ob.vertices.length||!Array.isArray(offset)||offset.length!==3||offset.some(v=>!Number.isFinite(v)))throw Error("Invalid vertex edit");
+ ob.vertexEdits??=[];
+ const matches=ob.vertexEdits.filter(e=>e.index===index);
+ if(matches.length>1)throw Error("Multiple existing edits for this vertex; consolidate in JSON first");
+ if(!matches.length)ob.vertexEdits.push({index,offset:setTrack([0,0,0],t,offset,animate,[0,0,0])});
+ else matches[0].offset=setTrack(matches[0].offset,t,offset,animate,[0,0,0]);
+}

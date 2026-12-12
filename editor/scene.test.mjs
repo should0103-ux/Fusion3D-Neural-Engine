@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {sample,setTrack,defaultScene,validate,hexLinear,linearHex,activeCamera,cameraPose,transformVertex,hairGuidePoints} from "./scene.mjs";
+import {sample,setTrack,defaultScene,validate,hexLinear,linearHex,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
 const scene=validate(defaultScene());assert.equal(scene.objects.length,2);
 let track=setTrack([0,0,0],2,[2,4,6],true,[0,0,0]);assert.deepEqual(sample(track,1,[0,0,0]),[1,2,3]);
 track=setTrack(track,2,[4,4,4],true,[0,0,0]);assert.equal(track.keys.length,2);assert.deepEqual(sample(track,1,[0,0,0]),[2,2,2]);
@@ -23,3 +23,10 @@ assert.deepEqual(transformVertex([1,0,0],[2,0,0],[0,0,0],[2,1,1]),[4,0,0]);
 const hair={type:"hair",strands:[[[0,0,0],[0,1,0]]],wind:[.2,0,0],frequency:2};
 const points=hairGuidePoints(hair,.125,0);
 assert.deepEqual(points[0],[0,0,0]);assert.ok(Math.abs(points[1][0]-.2)<1e-8);
+
+const editable={vertices:[[0,0,0],[1,0,0]]};
+editVertex(editable,0,1,[0,0,2],true);
+assert.deepEqual(vertexOffset(editable,0,.5),[0,0,1]);
+assert.deepEqual(editedVertices(editable,.5),[[0,0,1],[1,0,0]]);
+assert.deepEqual(editable.vertices,[[0,0,0],[1,0,0]]);
+assert.throws(()=>editVertex(editable,3,0,[0,0,0],false));

@@ -1,6 +1,6 @@
-import {clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera,cameraPose,transformVertex,hairGuidePoints} from "./scene.mjs";
+import {clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
 const el=id=>document.getElementById(id),canvas=el("preview"),ctx=canvas.getContext("2d");
-let scene=defaultScene(),selected=0,playing=false,start=0,handle=0;
+let scene=defaultScene(),selected=0,vertexIndex=0,playing=false,start=0,handle=0;
 const time=()=>Number(el("time").value), duration=()=>Math.max(0,(scene.render.frames-1)/scene.render.fps);
 const sceneTime=()=>time()*(scene.render.motionSpeed??1),current=()=>scene.objects[selected];
 const message=t=>el("message").textContent=t;
@@ -13,7 +13,7 @@ function draw(){
  right=baseRight.map((x,i)=>x*Math.cos(roll)-baseUp[i]*Math.sin(roll)),up=baseUp.map((x,i)=>x*Math.cos(roll)+baseRight[i]*Math.sin(roll));
  const focal=h/2/Math.tan(sample(c.fov,ct,55)*Math.PI/360);
  function project(p){let q=sub(p,eye),z=dot(q,forward);return z>.05?[w/2+focal*dot(q,right)/z,h/2-focal*dot(q,up)/z,z]:null;}
- const items=[];
+ const items=[];let selectedVertex=null;
  for(let i=0;i<scene.objects.length;i++){
   const ob=scene.objects[i],p=sample(ob.position,t,[0,0,0]),color=linearHex(sample(ob.material?.albedo,t,[.6,.6,.6]).map(v=>Math.max(0,Math.min(1,v))));
   if(ob.type==="sphere"){let q=project(p);if(q)items.push({q,rad:Math.max(2,focal*ob.radius/q[2]),i,color});}
@@ -28,7 +28,8 @@ function draw(){
   }
   else if(ob.type==="mesh"&&Array.isArray(ob.vertices)&&Array.isArray(ob.faces)&&ob.faces.length<=20000){
    const rotation=sample(ob.rotation,t,[0,0,0]),scale=sample(ob.scale,t,[1,1,1]);
-   const world=ob.vertices.map(v=>transformVertex(v,p,rotation,scale)),projected=world.map(project);
+   const world=editedVertices(ob,t).map(v=>transformVertex(v,p,rotation,scale)),projected=world.map(project);
+   if(i===selected)selectedVertex=projected[vertexIndex];
    for(const face of ob.faces){
     const pts=face.map(j=>projected[j]);if(pts.length!==3||!pts.every(Boolean))continue;
     const q=[0,1,2].map(k=>pts.reduce((sum,v)=>sum+v[k],0)/3);
@@ -48,6 +49,7 @@ function draw(){
   else{ctx.arc(a.q[0],a.q[1],Math.min(2000,a.rad),0,Math.PI*2);let g=ctx.createRadialGradient(a.q[0]-a.rad*.25,a.q[1]-a.rad*.3,0,a.q[0],a.q[1],a.rad);g.addColorStop(0,"#f4f7ff");g.addColorStop(.4,a.color);g.addColorStop(1,"#17212e");ctx.fillStyle=g;ctx.fill();}
   ctx.stroke();
  }
+ if(selectedVertex){ctx.beginPath();ctx.arc(selectedVertex[0],selectedVertex[1],5,0,Math.PI*2);ctx.fillStyle="#fbbf24";ctx.fill();ctx.strokeStyle="#10131a";ctx.lineWidth=1;ctx.stroke();}
 }
 function setVec(id,v){[...el(id).querySelectorAll("input")].forEach((e,i)=>e.value=Number(v[i]).toFixed(3));}
 function readVec(id){const v=[...el(id).querySelectorAll("input")].map(e=>Number(e.value));if(v.some(x=>!Number.isFinite(x)))throw Error("Invalid vector");return v;}
@@ -65,6 +67,12 @@ function sync(){
  el("metal").value=sample(mat.metallic,t,0);el("rough").value=sample(mat.roughness,t,.5);
  for(const id of ["color","metal","rough","remove"])el(id).disabled=!ob;
  el("position").querySelectorAll("input").forEach(e=>e.disabled=!ob||ob.type==="quad");
+ const inline=ob?.type==="mesh"&&Array.isArray(ob.vertices)&&ob.vertices.length>0;
+ vertexIndex=inline?Math.min(vertexIndex,ob.vertices.length-1):0;
+ el("vertexIndex").max=inline?ob.vertices.length-1:0;el("vertexIndex").value=vertexIndex;el("vertexIndex").disabled=!inline;
+ setVec("vertexOffset",inline?vertexOffset(ob,vertexIndex,t):[0,0,0]);el("vertexOffset").querySelectorAll("input").forEach(e=>e.disabled=!inline);
+ el("modifierType").disabled=el("addModifier").disabled=ob?.type!=="mesh";
+ el("removeModifier").disabled=!(ob?.modifiers?.length);el("modifierList").textContent=(ob?.modifiers??[]).map((m,i)=>(i+1)+". "+m.type).join(" → ")||"No modifiers";
  const pose=cameraPose(scene,t);setVec("camera",pose.position);
  el("camera").querySelectorAll("input").forEach(e=>e.disabled=cam.followOffset!==undefined);
  el("focus").disabled=!!cam.autoFocus;
@@ -78,8 +86,13 @@ function sync(){
 const track=(o,key,value,fallback)=>{o[key]=setTrack(o[key],sceneTime(),value,el("key").checked,fallback);};
 function action(fn){return ()=>{try{fn();sync();message("");}catch(e){message(e.message);}};}
 function number(id,min,max){const n=Number(el(id).value);if(!Number.isFinite(n)||n<min||n>max)throw Error("Invalid "+id);return n;}
-el("objects").onchange=action(()=>{selected=Number(el("objects").value);});
+el("objects").onchange=action(()=>{selected=Number(el("objects").value);vertexIndex=0;});
 el("add").onclick=action(()=>{scene.objects.push({type:"sphere",name:"Sphere "+(scene.objects.length+1),position:[0,0,0],radius:.7,material:{albedo:[.4,.5,.65],roughness:.5,metallic:0}});selected=scene.objects.length-1;});
+el("addMesh").onclick=action(()=>{scene.objects.push({name:"Editable mesh",type:"mesh",vertices:[[-.7,-.7,0],[.7,-.7,0],[.7,.7,0],[-.7,.7,0],[0,0,-.5]],faces:[[0,1,4],[1,2,4],[2,3,4],[3,0,4]],material:{albedo:[.2,.5,.7],smooth:true}});selected=scene.objects.length-1;vertexIndex=0;});
+el("vertexIndex").onchange=action(()=>{vertexIndex=Math.round(number("vertexIndex",0,current().vertices.length-1));});
+el("vertexOffset").onchange=action(()=>editVertex(current(),vertexIndex,sceneTime(),readVec("vertexOffset"),el("key").checked));
+el("addModifier").onclick=action(()=>{const o=current();if(o?.type!=="mesh")return;o.modifiers??=[];if(o.modifiers.length>=8)throw Error("Maximum eight modifiers");const type=el("modifierType").value;o.modifiers.push(type==="smooth"?{type,iterations:2,strength:.5}:type==="subdivide"?{type,levels:1}:{type:"cleanup"});});
+el("removeModifier").onclick=action(()=>current()?.modifiers?.pop());
 el("remove").onclick=action(()=>{if(current())scene.objects.splice(selected,1);selected=Math.max(0,Math.min(selected,scene.objects.length-1));});
 el("position").onchange=action(()=>{if(current())track(current(),"position",readVec("position"),[0,0,0]);});
 for(const [id,def] of [["rotation",[0,0,0]],["scale",[1,1,1]]])el(id).onchange=action(()=>{if(["mesh","hair"].includes(current()?.type))track(current(),id,readVec(id),def);});
