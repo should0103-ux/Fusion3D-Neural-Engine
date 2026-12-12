@@ -30,7 +30,7 @@ def main(renderer,out,cycles=None):
     Image.new("RGB",(8,8),(230,128,203)).save(out/"normal.png")
     normal_scene=json.loads(json.dumps(scene))
     normal_scene["environment"]={"horizon":[.02,.02,.02],"zenith":[.02,.02,.02]}
-    normal_scene["light"]={"position":[2,0,-3],"power":[60,60,60]}
+    normal_scene["light"]={"position":[2,0,-3],"power":[300,300,300]}
     normal_scene["objects"][0]["material"]={"albedo":[.65,.65,.65],"roughness":.65,"normalMap":"normal.png","normalStrength":1.0}
     normal_path=out/"normal-scene.json";normal_path.write_text(json.dumps(normal_scene))
     normal_dir=out/"normal-xml"
