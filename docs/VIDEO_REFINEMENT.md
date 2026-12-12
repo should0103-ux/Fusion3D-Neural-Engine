@@ -1,0 +1,7 @@
+# Optional video diffusion refinement
+
+Wan2.1-VACE-1.3B-diffusers (Apache-2.0 model, https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers) is an optional local neural refinement backend, not a replacement for editable native rendering. API verified against Diffusers 0.34 documentation: https://huggingface.co/docs/diffusers/v0.34.0/api/pipelines/wan .
+
+scripts/video_refine.py accepts native PPM frames and matching user-authored PNG masks (white = editable region, black = protected). Local compatible weights and CUDA hardware are required. Uses Diffusers WanVACEPipeline with CPU offload and seeded sampling. Generated output is composited over original frames using binary masks, so protected regions remain exact in the PNG sequence; MP4 encoding is lossy. The original scene and frames are not overwritten. This does not make generated pixel changes editable 3D geometry, and model consistency or realistic quality is not guaranteed. Actual diffusion inference, CUDA memory and speed are unverified. Unit test covers only mask and compositing contract.
+
+Use authorized source frames for safe original artistic content. Install compatible torch, diffusers==0.34.0, transformers, accelerate, sentencepiece, pillow and FFmpeg in an isolated environment. Obtain the checkpoint separately and run python scripts/video_refine.py frames masks local-model output --prompt "natural studio lighting and detailed ceramic texture" --count 17. Frames start at frame00000.ppm; masks at mask00000.png. The source sequence remains the editable authoritative version.

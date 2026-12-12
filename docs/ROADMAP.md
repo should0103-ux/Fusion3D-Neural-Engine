@@ -49,3 +49,5 @@ Actual neural depth surface video export passed in both native backends (run 489
 Optional neural pose candidate detection added (33 estimated points to 19 named joints); actual model test and mesh alignment remain pending.
 
 Pose-to-mesh similarity alignment with supplied noncoplanar correspondences, residual rejection, proper rotation and editable binding implemented. Automatic correspondence detection and neutral pose fitting still open.
+
+Real TripoSR textured object generation verified (run 48951616201). Optional masked video diffusion adapter implemented using Wan VACE; actual inference, quality and 3D-consistent integration remain open. No original acceptance gates removed.

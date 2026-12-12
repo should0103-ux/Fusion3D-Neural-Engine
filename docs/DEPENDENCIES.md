@@ -10,3 +10,6 @@ No Blender or Unreal runtime is required. No source from those engines or pretra
 
 ## Embree (optional)
 Upstream RenderKit Embree, Apache-2.0: https://github.com/RenderKit/embree. The build can opt into its CPU triangle intersection kernels via -DFUSION3D_REQUIRE_EMBREE=ON; CI installs the system libembree-dev package. Fusion3D retains its own shading, material, camera and scene pipeline, sphere intersection and native BVH. Native BVH is the default when built without Embree and selectable per RayWorld via preferEmbree=false. No Blender or Unreal runtime is involved. The regression compares hit results and reports a small CPU traversal timing; this is not a production performance benchmark or a GPU integration.
+
+## Engine source reuse policy
+Blender's main source is GPL-2.0-or-later; standalone Cycles is Apache-2.0 according to https://www.blender.org/about/license/. Cycles is a candidate, not an integrated backend. Unreal Engine is subject to Epic's applicable EULA (https://www.unrealengine.com/eula/unrealengine); review the specific version before copying or redistributing any code. No Blender/Unreal source has been incorporated. Prefer permissively licensed standalone components and retain notices. No external Blender/Unreal runtime is required. Wan VACE Apache-2.0 model adapter is optional, unverified in real inference; see VIDEO_REFINEMENT.md.
