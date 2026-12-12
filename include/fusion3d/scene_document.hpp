@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 #include <functional>
 #include "fusion3d/rig.hpp"
+#include "fusion3d/cloth.hpp"
 namespace fusion3d {
 using Json=nlohmann::json;
 inline float scalar(const Json& value){
@@ -170,6 +171,19 @@ inline Mesh documentDeform(const Mesh& base,const Json& obj,float time){
   }
   mesh=skinMesh(mesh,weights,jointMatrices(joints));
  }
+ if(obj.contains("cloth")){
+  if(obj.contains("rig")||obj.contains("morphs"))throw std::invalid_argument("Cloth on deforming skeletons not yet supported");
+  const auto& c=obj.at("cloth");ClothSettings settings;
+  settings.gravity=scalar(c.value("gravity",Json(9.81)));
+  settings.damping=scalar(c.value("damping",Json(.02)));
+  settings.stiffness=scalar(c.value("stiffness",Json(.9)));
+  settings.ground=scalar(c.value("ground",Json(-1)));
+  settings.wind=vector3(c.value("wind",Json::array({0,0,0})));
+  settings.iterations=c.value("iterations",8);
+  std::vector<size_t> pins;
+  for(const auto& i:c.at("pins")){auto p=i.get<long long>();if(p<0||size_t(p)>=mesh.vertices.size())throw std::invalid_argument("Invalid cloth anchor");pins.push_back(size_t(p));}
+  mesh=sampleCloth(mesh,pins,settings,time);
+ }
  return mesh;
 }
 inline Mesh documentInlineMesh(const Json& obj){
@@ -252,13 +266,13 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
    std::vector<DocumentMeshPart> posed;
    if(obj.contains("clip")){
     if(!animated)throw std::invalid_argument("No animated asset resolver");
-    if(obj.contains("rig")||obj.contains("morphs"))throw std::invalid_argument("Imported clip cannot be combined with explicit deformation yet");
+    if(obj.contains("rig")||obj.contains("morphs")||obj.contains("cloth"))throw std::invalid_argument("Imported clip cannot be combined with explicit deformation yet");
     auto clip=obj.at("clip").get<int>();if(clip<0)throw std::invalid_argument("Invalid clip index");
     float speed=scalar(obj.value("clipSpeed",Json(1))),offset=scalar(obj.value("clipOffset",Json(0)));
     posed=animated(name,unsigned(clip),time*speed+offset,obj.value("loop",true));
    }else if(!resolve)throw std::invalid_argument("No asset resolver");
    const auto& parts=obj.contains("clip")?posed:resolve(name);
-   if(parts.size()!=1&&(obj.contains("rig")||obj.contains("morphs")))throw std::invalid_argument("Explicit rig requires a single mesh part");
+   if(parts.size()!=1&&(obj.contains("rig")||obj.contains("morphs")||obj.contains("cloth")))throw std::invalid_argument("Explicit rig requires a single mesh part");
    for(const auto& part:parts){
     auto surface=material;if(!obj.contains("material")||!obj.at("material").contains("albedo"))surface.albedo=surface.colorMap?V3{1,1,1}:part.albedo;
     frame.world.addMesh(documentDeform(part.mesh,obj,time),transform,surface);
