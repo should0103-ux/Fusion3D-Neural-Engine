@@ -141,16 +141,24 @@ export function editTrackKey(track,index,operation,value){
  return next;
 }
 
-/** Split a camera cut into two non-overlapping shots; preserve local animation by shifting its clock. */
+/** Split a shot without reinterpolating: native tracks accept negative local key times.
+ * Both copies retain all keys and tangents. Keys outside a shot remain editable data.
+ */
 export function splitCameraShot(shots,index,time){
- if(!Array.isArray(shots)||!Number.isInteger(index)||index<0||index>=shots.length||!Number.isFinite(time))throw Error("Select a valid shot");
+ if(!Array.isArray(shots)||shots.length>=120||!Number.isInteger(index)||index<0||index>=shots.length||!Number.isFinite(time))throw Error("Select a valid shot (maximum 120)");
  const next=clone(shots),s=next[index];
  if(!(time>s.start+1e-6&&time<s.end-1e-6))throw Error("Split must be inside the shot");
  const delta=time-s.start,right=clone(s);
- // A shifted key timeline preserves the original interpolation, including cubic tangents.
- // Negative key times are avoided by retaining the original camera clock through a separate cut:
- // until the native schema supports negative keys, animated camera cuts cannot be split losslessly.
- if(Object.values(s.camera).some(v=>v&&Array.isArray(v.keys)))throw Error("Animated camera split requires lossless clock support");
+ for(const [name,track] of Object.entries(right.camera)){
+  if(!Array.isArray(track?.keys))continue;
+  if(!track.keys.length)throw Error("Empty camera track: "+name);
+  let prev=-Infinity;
+  for(const key of track.keys){
+   const shifted=key.time-delta;
+   if(!Number.isFinite(shifted)||Math.fround(shifted)<=prev)throw Error("Camera key times cannot be represented after split");
+   prev=Math.fround(shifted);key.time=shifted;
+  }
+ }
  right.start=time;s.end=time;next.splice(index+1,0,right);
  return next;
 }
