@@ -6,7 +6,7 @@ This initial rubric tracks the user's full original scope, not a reduced MVP. Eq
 - 1 point: partial implementation/prototype; production acceptance still open.
 - 2 points: the scoped acceptance of the milestone is verified.
 
-Current at ed7ca384558560a0020a7d540647674a576f95a0: **19/40 points (47.5% tracked progress; 52.5% remaining score)**. Strict fully accepted milestones: **1/20 (5%)**. Seventeen milestones are partial; two have no qualifying end-to-end implementation.
+Current at b5a726d575b3b57294d7a76ab96ba097740fcabe: **19/40 points (47.5% tracked progress; 52.5% remaining score)**. Strict fully accepted milestones: **1/20 (5%)**. Seventeen milestones are partial; two have no qualifying end-to-end implementation.
 
 | Gate | Scope | Score / 2 | Evidence and remaining work |
 |---|---|---:|---|
@@ -16,7 +16,7 @@ Current at ed7ca384558560a0020a7d540647674a576f95a0: **19/40 points (47.5% track
 | G04 | PBR textures and materials | 1 | Imported scalar factors and embedded PNG color, metal, roughness, normal tests; broader maps, formats, sampler/alpha and physical fidelity remain |
 | G05 | Photorealistic CPU and Cycles rendering | 1 | Actual standalone Cycles and CPU rendering verified; production-grade complex scenes and consistency remain |
 | G06 | Real-time GPU rendering and acceleration | 1 | Vulkan compute and BVH verified on available runners; physical GPU optimization, resource management and parity remain |
-| G07 | Character rigging, IK, retargeting and motion | 1 | Native rigs and clips verified; complex multi-character constraints and editing remain |
+| G07 | Character rigging, IK, retargeting and motion | 1 | Native rigs and clips verified; editable authored limb target compiler committed, real render CI 48997816879 pending; complex multi-character constraints and editing remain |
 | G08 | Facial expression and speech animation | 1 | MediaPipe and Rhubarb actual tests; realistic face rig, neural voice and accuracy remain |
 | G09 | Physics, cloth and hair | 1 | Bullet, cloth and hair foundations; robust collision, self-collision, high-quality dynamics remain |
 | G10 | Cinematic camera, lighting and timeline | 1 | Camera motion, cuts, focus and light controls; collision, full timeline editing and complex continuity remain |
@@ -26,12 +26,12 @@ Current at ed7ca384558560a0020a7d540647674a576f95a0: **19/40 points (47.5% track
 | G14 | AI video generation and 3D-consistent refinement | 1 | Wan VACE adapter, native masks and synthetic merge; no actual GPU diffusion or consistent geometry generation verification |
 | G15 | Reference video analysis and editable reconstruction | 1 | Cut, optical flow, calibrated camera/SfM/stereo tests; arbitrary real footage reconstruction and fidelity remain |
 | G16 | Persistent world and character continuity | 1 | World registry and full engine/production CI 48991271480 passed. Automatic semantic identity management remains open. |
-| G17 | Professional unified editor | 1 | Local browser editor prototype; Undo/redo CI 48991693418 passed; full keyframe CI 48992233516 passed; new camera cut editing tests pending. Complete modeling, timeline, rig tools and device workflow remain. |
-| G18 | Direct Blender and licensed Unreal integration | 1 | Actual Blender 4.5.3 import, editable blend reopen, camera motion and Cycles renders passed (48990851737). Optional evaluated point-light USD transfer implemented, lighting CI 48992379379 failed image contrast; calibrated retry 48997532282 queued. Native rigs, radiometric fidelity and Unreal runtime remain open. |
+| G17 | Professional unified editor | 1 | Local browser editor prototype; Undo/redo CI 48991693418 passed; full keyframe CI 48992233516 passed; camera cut core independent-tools job 48997599106 passed; full workflow pending. Complete modeling, timeline, rig tools and device workflow remain. |
+| G18 | Direct Blender and licensed Unreal integration | 1 | Actual Blender 4.5.3 import, editable blend reopen, camera motion and Cycles renders passed (48990851737). Optional evaluated point-light USD transfer implemented, calibrated light import and on/off rendering acceptance passed 48997532282 after initial contrast failure. Native rigs, radiometric fidelity and Unreal runtime remain open. |
 | G19 | Editable multi-shot audio/video delivery | 2 | Actual editable native/GLB packages, concurrent CPU render, narration, MP4 and Hindi/English subtitle tests verified (48990243178) |
 | G20 | Final quality, stability and performance acceptance | 0 | No representative original realistic human production benchmark, comparative quality validation, physical GPU or device acceptance |
 
-Verified current material/renderer tests: [engine and parallel production jobs](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879997), [actual standalone Cycles](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879991), [OIDN](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879993). Subtitle integration run 48990243178 passed. Actual Blender application workflow passed (48990851737). World CI 48991271480 and editor history CI 48991693418 passed. Timeline and engine runs 48992233516 and 48992379423 passed. Lighting 48992379379 failed contrast; calibrated retry 48997532282 queued.
+Verified current material/renderer tests: [engine and parallel production jobs](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879997), [actual standalone Cycles](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879991), [OIDN](https://github.com/should0103-ux/Fusion3D-Neural-Engine/actions/runs/48989879993). Subtitle integration run 48990243178 passed. Actual Blender application workflow passed (48990851737). World CI 48991271480 and editor history CI 48991693418 passed. Timeline and engine runs 48992233516 and 48992379423 passed. Calibrated lighting retry 48997532282 passed; new limb motion 48997816879 queued.
 
 ## Scope protection
 The final goal remains an independent editable Fusion3D core plus reuse/integration of Blender technology (including Cycles and optional Blender application interchange), licensed Unreal Engine integration through supported interfaces, and real AI video generation. Preserve existing capabilities and acceptance gates. Direct application integration is not equivalent to having compiled standalone Cycles or exported USD. Full software quality and superiority to any reference are unverified; use original scenes and authorized benchmark material. No proprietary source redistribution or unsupported licensing assumptions.
