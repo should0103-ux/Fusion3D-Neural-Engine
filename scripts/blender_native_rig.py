@@ -1,0 +1,126 @@
+"""Restricted native weighted inline rig -> editable Blender armature, not baked mesh.
+Supports translation-only bind joints, quaternion and translation tracks, explicit
+normalized weights; rejects unsupported deformation instead of silently dropping it.
+Run in Blender with -- SCENE NATIVE_XML_DIR OUTPUT.
+"""
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+import bpy
+from mathutils import Matrix,Vector,Quaternion
+
+C=Matrix(((1,0,0),(0,0,-1),(0,1,0)))
+def vector(v):
+    if len(v)!=3 or not all(math.isfinite(x) for x in v):raise ValueError("Invalid vector")
+    return Vector(v)
+def quat(v):
+    if len(v)!=4 or not all(math.isfinite(x) for x in v) or abs(sum(x*x for x in v)-1)>.01:raise ValueError("Invalid quaternion")
+    return Quaternion(v).normalized()
+def sample(value,t,kind):
+    convert=vector if kind=="vector" else quat
+    if isinstance(value,list):return convert(value)
+    if set(value)!={"keys"}:raise ValueError("Unsupported track")
+    keys=value["keys"]
+    if not keys or any(not math.isfinite(k["time"]) or k.get("interpolation","linear") not in ("linear","smooth","step") for k in keys) or any(a["time"]>=b["time"] for a,b in zip(keys,keys[1:])):raise ValueError("Invalid track")
+    if t<=keys[0]["time"]:return convert(keys[0]["value"])
+    for a,b in zip(keys,keys[1:]):
+        if t<=b["time"]:
+            u=(t-a["time"])/(b["time"]-a["time"])
+            mode=a.get("interpolation","linear")
+            if mode=="step":u=1 if u>=1 else 0
+            if mode=="smooth":u=u*u*(3-2*u)
+            p,q=convert(a["value"]),convert(b["value"])
+            return p.lerp(q,u) if kind=="vector" else p.slerp(q,u)
+    return convert(keys[-1]["value"])
+
+def build(doc):
+    if len(doc["objects"])!=1:raise ValueError("Expected one native inline rig")
+    ob=doc["objects"][0]
+    if ob["type"]!="mesh" or set(ob)-{"type","name","vertices","faces","material","rig"}:raise ValueError("Unsupported native object fields")
+    rig=ob["rig"]
+    if set(rig)!={"joints","weights"}:raise ValueError("Only explicit weights and basic joints supported")
+    joints=rig["joints"];weights=rig["weights"];vertices=ob["vertices"];faces=ob["faces"]
+    if not 1<=len(joints)<=128 or len(vertices)!=len(weights) or not 3<=len(vertices)<=100000:raise ValueError("Invalid rig size")
+    if any(len(f)!=3 or any(type(i) is not int or not 0<=i<len(vertices) for i in f) for f in faces):raise ValueError("Invalid triangle")
+    positions=[];binds=[];names=[]
+    for i,j in enumerate(joints):
+        if set(j)-{"name","parent","bindTranslation","translation","quaternion"}:raise ValueError("Unsupported joint fields")
+        parent=j.get("parent",-1)
+        if type(parent) is not int or not -1<=parent<i:raise ValueError("Invalid joint hierarchy")
+        bind=vector(j.get("bindTranslation",[0,0,0]));binds.append(bind)
+        positions.append(C@bind+(positions[parent] if parent>=0 else Vector((0,0,0))))
+        names.append(j.get("name",f"Joint_{i:03d}"))
+    if any(not isinstance(n,str) or not n or len(n)>50 for n in names) or len(set(names))!=len(names):raise ValueError("Invalid joint names")
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene=bpy.context.scene
+    mesh=bpy.data.meshes.new("Fusion weighted mesh");mesh.from_pydata([C@vector(v) for v in vertices],[],faces);mesh.update()
+    obj=bpy.data.objects.new(ob.get("name","Native character"),mesh);scene.collection.objects.link(obj)
+    arm=bpy.data.armatures.new("Fusion armature");arm_obj=bpy.data.objects.new("Fusion armature",arm);scene.collection.objects.link(arm_obj)
+    bpy.context.view_layer.objects.active=arm_obj;arm_obj.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    for i,(j,name,head) in enumerate(zip(joints,names,positions)):
+        bone=arm.edit_bones.new(name);bone.head=head;bone.tail=head+Vector((0,.2,0));bone.roll=0
+        parent=j.get("parent",-1)
+        if parent>=0:bone.parent=arm.edit_bones[names[parent]];bone.use_connect=False
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for i,name in enumerate(names):
+        expected=Matrix.Translation(positions[i]);actual=arm.bones[name].matrix_local
+        if max(abs(a-b) for row,other in zip(expected,actual) for a,b in zip(row,other))>1e-5:raise RuntimeError("Unexpected bone basis")
+    groups=[obj.vertex_groups.new(name=n) for n in names]
+    for index,w in enumerate(weights):
+        ids=w["joints"];values=w["values"]
+        if not 1<=len(ids)<=4 or len(ids)!=len(values) or len(set(ids))!=len(ids) or any(type(i) is not int or not 0<=i<len(joints) for i in ids) or any(not math.isfinite(v) or v<0 for v in values) or abs(sum(values)-1)>1e-5:raise ValueError("Invalid skin weights")
+        for i,v in zip(ids,values):groups[i].add([index],v,"REPLACE")
+    mod=obj.modifiers.new("Editable native skin","ARMATURE");mod.object=arm_obj;mod.use_deform_preserve_volume=False
+    material=ob.get("material",{})
+    if set(material)-{"albedo","roughness","metallic"}:raise ValueError("Unsupported material")
+    m=bpy.data.materials.new("Native PBR");m.use_nodes=True;bs=m.node_tree.nodes.get("Principled BSDF")
+    bs.inputs["Base Color"].default_value=(*material.get("albedo",[.5,.5,.5]),1)
+    bs.inputs["Roughness"].default_value=material.get("roughness",.5);bs.inputs["Metallic"].default_value=material.get("metallic",0)
+    obj.data.materials.append(m)
+    fps=doc["render"]["fps"];count=doc["render"]["frames"]
+    if type(fps) is not int or not 1<=fps<=60 or type(count) is not int or not 2<=count<=120:raise ValueError("Invalid timeline")
+    scene.render.fps=fps;scene.frame_start=1;scene.frame_end=count
+    for i in range(count):
+        frame=i+1;t=i/fps
+        for j,name,bind in zip(joints,names,binds):
+            bone=arm_obj.pose.bones[name];bone.rotation_mode="QUATERNION"
+            bone.location=C@(sample(j.get("translation",list(bind)),t,"vector")-bind)
+            rot=sample(j.get("quaternion",[1,0,0,0]),t,"quaternion").to_matrix()
+            bone.rotation_quaternion=(C@rot@C.transposed()).to_quaternion()
+            bone.keyframe_insert(data_path="location",frame=frame)
+            bone.keyframe_insert(data_path="rotation_quaternion",frame=frame)
+    return scene,obj,arm_obj,count
+
+def check(scene,obj,count,xml_folder):
+    errors=[];motions=[]
+    for i in range(count):
+        scene.frame_set(i+1);graph=bpy.context.evaluated_depsgraph_get()
+        evaluated=obj.evaluated_get(graph);mesh=evaluated.to_mesh()
+        try:actual=[C.transposed()@(evaluated.matrix_world@v.co) for v in mesh.vertices]
+        finally:evaluated.to_mesh_clear()
+        xml=ET.parse(xml_folder/f"frame{i:05d}.xml").getroot()
+        nodes=xml.findall("state/mesh")
+        if len(nodes)!=1:raise ValueError("Expected one native mesh group")
+        numbers=list(map(float,nodes[0].get("P").split()))
+        expected=[Vector(numbers[k:k+3]) for k in range(0,len(numbers),3)]
+        # Native XML expands triangles, while Blender retains indexed vertices.
+        error=max(max(min((p-q).length for q in actual) for p in expected),max(min((p-q).length for q in expected) for p in actual))
+        if error>2e-4:raise RuntimeError(f"Native/Blender skin mismatch at frame {i}: {error}")
+        errors.append(error);motions.append([list(p) for p in actual])
+    if max((Vector(a)-Vector(b)).length for a,b in zip(motions[0],motions[-1]))<.01:raise RuntimeError("No native rig movement")
+    return errors
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("scene");p.add_argument("xml");p.add_argument("output");a=p.parse_args(sys.argv[sys.argv.index("--")+1:])
+    source=Path(a.scene).resolve(strict=True);xml=Path(a.xml).resolve(strict=True);out=Path(a.output).resolve()
+    if out.exists():raise FileExistsError("Choose new output folder")
+    raw=source.read_bytes();scene,obj,arm,count=build(json.loads(raw));errors=check(scene,obj,count,xml)
+    scene.frame_set(1);out.mkdir(parents=True);bpy.ops.wm.save_as_mainfile(filepath=str(out/"native-rig.blend"))
+    if source.read_bytes()!=raw:raise RuntimeError("Source modified")
+    (out/"report.json").write_text(json.dumps({"schema":"fusion3d.native_rig_blender.v1","source_sha256":hashlib.sha256(raw).hexdigest(),"bone_count":len(arm.data.bones),"vertex_count":len(obj.data.vertices),"frame_count":count,"max_vertex_error":max(errors),"frame_errors":errors,"editable_armature":True,"sampled_frame_keys":True,"full_rig_transfer":False},indent=2))
+if __name__=="__main__":main()
