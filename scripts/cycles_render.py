@@ -1,6 +1,7 @@
 """Optional standalone Cycles backend; native timeline remains authoritative."""
 import argparse
 import json
+import hashlib
 from pathlib import Path
 import subprocess
 import tempfile
@@ -9,7 +10,9 @@ def run(scene,output,renderer,cycles,first=0,last=0):
     scene=Path(scene).resolve(strict=True);output=Path(output).resolve()
     renderer=Path(renderer).resolve(strict=True);cycles=Path(cycles).resolve(strict=True)
     if output.exists():raise FileExistsError("Choose a new directory")
+    source_hash=hashlib.sha256(scene.read_bytes()).hexdigest()
     settings=json.loads(scene.read_text())["render"]
+    if not 1<=settings['samples']<=1024:raise ValueError('Invalid sample count')
     if not 0<=first<=last<settings["frames"] or last-first>=240:raise ValueError("Invalid frame range")
     output.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="fusion-cycles-",dir=output.parent) as t:
@@ -22,6 +25,8 @@ def run(scene,output,renderer,cycles,first=0,last=0):
             if not png.is_file() or png.stat().st_size<100:raise RuntimeError("Cycles produced no image")
             with png.open("rb") as f:
                 if f.read(8)!=b"\x89PNG\r\n\x1a\n":raise RuntimeError("Invalid PNG")
+        if hashlib.sha256(scene.read_bytes()).hexdigest()!=source_hash:raise RuntimeError("Source scene changed")
+        (work/"report.json").write_text(json.dumps({"backend":"standalone Cycles","first":first,"last":last,"source_sha256":source_hash,"samples":settings["samples"]},indent=2))
         work.rename(output)
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("scene");p.add_argument("output")

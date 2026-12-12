@@ -1,0 +1,50 @@
+name: Standalone Cycles source build
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/cycles.yml'
+      - 'scripts/cycles_render.py'
+      - 'include/fusion3d/cycles_xml.hpp'
+permissions:
+  contents: read
+jobs:
+  cycles:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CYCLES_REVISION: 21981b16bd43ffe5012c689155d9c470d7ab811c
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native and standalone renderer prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git-lfs ninja-build cmake libvulkan-dev libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev ffmpeg python3-pil libtbb-dev libopenimageio-dev libpugixml-dev libfmt-dev libopenexr-dev libimath-dev zlib1g-dev
+      - name: Build Fusion3D scene bridge
+        run: |
+          cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target FusionDocumentRender -j 2
+      - name: Fetch pinned Apache-licensed Cycles source
+        run: |
+          git init upstream-cycles
+          git -C upstream-cycles remote add origin https://github.com/blender/cycles.git
+          git -C upstream-cycles fetch --depth=1 origin "$CYCLES_REVISION"
+          git -C upstream-cycles checkout --detach FETCH_HEAD
+          git -C upstream-cycles rev-parse HEAD
+      - name: Build standalone CPU Cycles without Blender application
+        run: |
+          cmake -S upstream-cycles -B cycles-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/cycles-install" -DWITH_LIBS_PRECOMPILED=OFF -DWITH_CYCLES_ALEMBIC=OFF -DWITH_CYCLES_EMBREE=OFF -DWITH_CYCLES_OPENIMAGEDENOISE=OFF -DWITH_CYCLES_OPENSUBDIV=OFF -DWITH_CYCLES_OPENVDB=OFF -DWITH_CYCLES_NANOVDB=OFF -DWITH_CYCLES_OSL=OFF -DWITH_CYCLES_USD=OFF -DWITH_CYCLES_HYDRA_RENDER_DELEGATE=OFF -DWITH_CYCLES_DEVICE_CUDA=OFF -DWITH_CYCLES_DEVICE_OPTIX=OFF -DWITH_CYCLES_DEVICE_HIP=OFF -DWITH_CYCLES_DEVICE_ONEAPI=OFF -DWITH_CYCLES_NATIVE_ONLY=ON -DWITH_CYCLES_PUGIXML=ON
+          cmake --build cycles-build --target install -j 2
+          cycles-install/cycles --version
+      - name: Render actual standalone Cycles frames from native animation
+        run: |
+          python3 scripts/cycles_render.py assets/scenes/cycles-study.json cycles-output --cycles cycles-install/cycles --first 0 --last 11
+          /usr/bin/python3 scripts/cycles_acceptance.py cycles-output
+          ffmpeg -v error -framerate 24 -i cycles-output/frame%05d.png -c:v libx264 -pix_fmt yuv420p cycles-output/video.mp4
+          ffmpeg -v error -i cycles-output/video.mp4 -f null -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-cycles-native-animation
+          path: cycles-output/
+          if-no-files-found: error
+          retention-days: 7
