@@ -1,0 +1,36 @@
+export const clone = v => JSON.parse(JSON.stringify(v));
+export function sample(value,t,fallback){
+ if(value===undefined)return clone(fallback);
+ if(!value?.keys)return clone(value);
+ const keys=value.keys;
+ if(!keys.length)return clone(fallback);
+ if(t<=keys[0].time)return clone(keys[0].value);
+ for(let i=1;i<keys.length;i++)if(t<=keys[i].time){
+  const a=keys[i-1],b=keys[i],u=(t-a.time)/(b.time-a.time);
+  return Array.isArray(a.value)?a.value.map((x,j)=>x+(b.value[j]-x)*u):a.value+(b.value-a.value)*u;
+ }
+ return clone(keys.at(-1).value);
+}
+export function setTrack(old,t,value,animate,fallback){
+ if(!animate)return clone(value);
+ const keys=old?.keys?clone(old.keys):[{time:0,value:sample(old,0,fallback)}];
+ const time=Math.round(t*10000)/10000;
+ const i=keys.findIndex(k=>Math.abs(k.time-time)<1e-8);
+ if(i>=0)keys[i]={time,value:clone(value)};else keys.push({time,value:clone(value)});
+ keys.sort((a,b)=>a.time-b.time);return {keys};
+}
+export function defaultScene(){return {
+ render:{width:640,height:480,fps:24,frames:48,samples:16,motionSpeed:1},
+ camera:{position:[0,1,-5],target:[0,0,0],fov:55,focusDistance:5,apertureRadius:0},
+ light:{position:[-3,5,-4],power:[60,55,50],radius:.5},
+ objects:[{name:"Blue sphere",type:"sphere",position:[-.9,0,0],radius:.8,material:{albedo:[.08,.32,.7],metallic:.15,roughness:.4}},{name:"Gold sphere",type:"sphere",position:[1,0,0],radius:.7,material:{albedo:[.8,.4,.06],metallic:.8,roughness:.22}}]
+};}
+export function validate(doc){
+ if(!doc||typeof doc!=="object"||!Array.isArray(doc.objects)||!doc.camera||!doc.render)throw Error("Expected Fusion3D scene JSON");
+ const r=doc.render;
+ for(const [k,min,max] of [["width",1,4096],["height",1,4096],["fps",1,120],["frames",1,10000],["samples",1,1024]])if(!Number.isInteger(r[k])||r[k]<min||r[k]>max)throw Error("Invalid render setting: "+k);
+ for(const ob of doc.objects)if(!ob||!["sphere","mesh","quad"].includes(ob.type))throw Error("Unknown object type");
+ return doc;
+}
+export function linearHex(a){return "#"+a.map(v=>Math.round(255*(v<=.0031308?12.92*v:1.055*Math.pow(Math.max(0,v),1/2.4)-.055)).toString(16).padStart(2,"0")).join("");}
+export function hexLinear(h){return [1,3,5].map(i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);});}
