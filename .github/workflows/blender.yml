@@ -7,6 +7,8 @@ on:
       - 'scripts/blender_bridge.py'
       - 'scripts/blender_acceptance.py'
       - 'scripts/blender_character*.py'
+      - 'scripts/blender_native_rig.py'
+      - 'assets/scenes/native-rig-transfer.json'
       - 'scripts/blender_studio_delivery.py'
       - 'scripts/production_audio.py'
       - 'scripts/production_captions.py'
@@ -58,6 +60,11 @@ jobs:
       - name: Reopen editable Blender scene in a fresh process
         run: |
           blender-4.5.3-linux-x64/blender -b blender-output/scene.blend --python-exit-code 1 --python-expr "import bpy; assert len([o for o in bpy.context.scene.objects if o.type == 'MESH']) == 2; assert bpy.context.scene.camera is not None"
+      - name: Verify editable native skeleton transfer and evaluated skin parity
+        run: |
+          build/FusionDocumentRender --cycles-xml assets/scenes/native-rig-transfer.json native-rig-xml 0 8
+          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_native_rig.py -- assets/scenes/native-rig-transfer.json native-rig-xml native-rig-transfer
+          blender-4.5.3-linux-x64/blender -b native-rig-transfer/native-rig.blend --python-exit-code 1 --python-expr "import bpy; a=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE'); assert len(a.data.bones)==2 and a.animation_data.action; assert any(m.type=='ARMATURE' for o in bpy.context.scene.objects if o.type=='MESH' for m in o.modifiers)"
       - name: Install video encoder
         run: sudo apt-get install -y ffmpeg espeak-ng
       - name: Download separately licensed clothed character
@@ -84,6 +91,7 @@ jobs:
             blender-output/
             interchange-lit.usda
             blender-lit/
+            native-rig-transfer/
             character-studio/
             character-extended/report.json
             character-extended/character.blend
