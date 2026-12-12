@@ -47,7 +47,7 @@ def scene_for_mesh(lo,hi):
         "material":{"albedo":[1,1,1],"colorMap":"texture.png","smooth":True,"roughness":.55}},
         {"type":"quad","vertices":[[-8,ground,-8],[8,ground,-8],[8,ground,8],[-8,ground,8]],"material":{"albedo":[.38,.38,.38]}}]}
 
-def generate(image, checkout, model, output, python=sys.executable, device="cpu", resolution=128, texture_size=1024, timeout=1800):
+def generate(image, checkout, model, output, python=sys.executable, device="cpu", resolution=128, texture_size=1024, timeout=1800, prepared=False):
     image=Path(image).resolve(strict=True);checkout=Path(checkout).resolve(strict=True);model=Path(model).resolve(strict=True)
     output=Path(output).resolve()
     if output.exists():raise FileExistsError("Choose a new output directory")
@@ -62,6 +62,7 @@ def generate(image, checkout, model, output, python=sys.executable, device="cpu"
         cmd=[python,str(checkout/"run.py"),str(image),"--device",device,"--pretrained-model-name-or-path",str(model),
              "--mc-resolution",str(resolution),"--output-dir",str(raw),"--model-save-format","obj",
              "--bake-texture","--texture-resolution",str(texture_size),"--chunk-size","4096"]
+        if prepared:cmd.append('--no-remove-bg')
         subprocess.run(cmd,cwd=checkout,check=True,timeout=timeout)
         mesh=raw/"0"/"mesh.obj";texture=raw/"0"/"texture.png"
         lo,hi=mesh_bounds(mesh)
@@ -75,7 +76,7 @@ def generate(image, checkout, model, output, python=sys.executable, device="cpu"
                 if fields and fields[0] in ("v","vt","vn","f"):dst.write(line)
         shutil.copyfile(texture,project/"texture.png")
         (project/"scene.json").write_text(json.dumps(scene_for_mesh(lo,hi),indent=2))
-        (project/"provenance.json").write_text(json.dumps({"backend":"TripoSR","device_requested":device,"resolution":resolution,"texture_size":texture_size},indent=2))
+        (project/"provenance.json").write_text(json.dumps({"backend":"TripoSR","device_requested":device,"resolution":resolution,"texture_size":texture_size,"prepared_input":prepared},indent=2))
         if output.exists():raise FileExistsError("Output already exists")
         project.rename(output)
     return output/"scene.json"
@@ -85,5 +86,6 @@ if __name__=="__main__":
     p.add_argument("image");p.add_argument("output");p.add_argument("--checkout",required=True);p.add_argument("--model",required=True)
     p.add_argument("--python",default=sys.executable);p.add_argument("--device",default="cpu")
     p.add_argument("--resolution",type=int,default=128);p.add_argument("--texture-size",type=int,default=1024)
+    p.add_argument("--prepared",action="store_true",help="Input already has centered foreground on gray background")
     a=p.parse_args()
-    print(generate(a.image,a.checkout,a.model,a.output,a.python,a.device,a.resolution,a.texture_size))
+    print(generate(a.image,a.checkout,a.model,a.output,a.python,a.device,a.resolution,a.texture_size,prepared=a.prepared))

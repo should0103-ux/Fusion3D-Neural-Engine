@@ -18,4 +18,6 @@ No verified physical GPU, no confirmed local user-device neural weights, no meas
 ## Verification
 Check main's latest GitHub Actions result and inspect video artifacts. A commit or running CI is not a pass. Keep old failed runs visible. Update this file at meaningful milestones; keep all final requirements in ROADMAP.md.
 
-Pretrained relative-depth inference verified. Native CPU/Vulkan render integration of its output is now configured for testing.
+Pretrained relative-depth inference verified. Native CPU/Vulkan video export from actual neural depth output passed (run 48948030473).
+
+TripoSR full-object model execution configured in a separate CPU CI job, awaiting actual result. All original requirements remain open until their acceptance gates pass.

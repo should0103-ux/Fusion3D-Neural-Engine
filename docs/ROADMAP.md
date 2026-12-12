@@ -41,3 +41,5 @@ CI now runs independent Python/editor checks in a separate parallel job, and Rel
 A unified local scene-to-MP4 export CLI with source preservation, encoder verification and reporting is implemented. Its integration test is pending.
 
 Actual pretrained monocular relative-depth inference passed (run 48947808790). A unified image-to-editable-surface-to-MP4 command is implemented; native render verification pending. Complete 3D object generation remains a separate acceptance gate.
+
+Actual neural depth surface video export passed in both native backends (run 48948030473). Separate real TripoSR object benchmark configured; its result is pending.
