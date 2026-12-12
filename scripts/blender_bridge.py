@@ -69,6 +69,17 @@ def main():
     scene.render.image_settings.file_format="PNG"
     out.mkdir(parents=True)
     scene.frame_set(first)
+    diagnostics={}
+    if a.require_base_texture:
+        from bpy_extras.object_utils import world_to_camera_view
+        from mathutils import Vector
+        graph=bpy.context.evaluated_depsgraph_get()
+        for mesh in meshes:
+            evaluated=mesh.evaluated_get(graph)
+            p=[world_to_camera_view(scene,scene.camera,evaluated.matrix_world@Vector(v)) for v in evaluated.bound_box]
+            diagnostics[mesh.name]={"projected_bounds":[min(v.x for v in p),min(v.y for v in p),max(v.x for v in p),max(v.y for v in p)],
+                "min_camera_depth":min(v.z for v in p),"uv_layers":[layer.name for layer in mesh.data.uv_layers]}
+        print("Texture import diagnostics:",json.dumps({"camera":list(scene.camera.matrix_world.translation),"lens":scene.camera.data.lens,"meshes":diagnostics}),flush=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(out/"scene.blend"))
     for i in sorted({first,last}):
         scene.frame_set(i);scene.render.filepath=str(out/f"frame{i:05d}.png")
@@ -94,7 +105,7 @@ def main():
             "imported_light_count":len(imported_lights),"imported_light_names":[o.name for o in imported_lights],
             "radiometric_parity_verified":False,"light_intensity_scale":a.light_intensity_scale,
             "imported_light_data":light_data,"light_off_comparison":a.verify_light_contribution,
-            "base_texture_count":len(set(image.name for image in texture_images)),
+            "texture_projection_diagnostics":diagnostics,"base_texture_count":len(set(image.name for image in texture_images)),
             "packed_base_texture_count":len(set(image.name for image in texture_images if image.packed_file)),
             "evaluated_geometry_not_native_rig":True}
     (out/"report.json").write_text(json.dumps(report,indent=2))
