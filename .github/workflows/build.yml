@@ -67,6 +67,8 @@ jobs:
           ffmpeg -v error -i fusion-cloth.mp4 -f null -
       - name: Export glass material study
         run: ffmpeg -hide_banner -loglevel error -i build/glass-frames/frame00000.ppm -frames:v 1 fusion-glass.png
+      - name: Export scattering material study
+        run: ffmpeg -hide_banner -loglevel error -i build/scattering-frames/frame00000.ppm -frames:v 1 fusion-scattering.png
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -87,5 +89,6 @@ jobs:
             fusion-cloth.mp4
             fusion-glass.png
             fusion-acceleration.txt
+            fusion-scattering.png
           retention-days: 7
           if-no-files-found: error
