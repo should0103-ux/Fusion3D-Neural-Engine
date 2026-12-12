@@ -120,6 +120,7 @@ inline V3 trace(const RayWorld& world,Ray r,int depth,std::mt19937& rng){
 }
 inline std::vector<RGB> rayImage(const RayWorld& input,const CinematicCamera& camera,int w,int h,int samples,unsigned workers=0){
  if(w<1||h<1||w>4096||h>4096||samples<1||samples>1024||!(camera.verticalFov>1&&camera.verticalFov<179))throw std::invalid_argument("Ray render settings");
+ if(!std::isfinite(camera.apertureRadius)||camera.apertureRadius<0||camera.apertureRadius>10||!std::isfinite(camera.focusDistance)||camera.focusDistance<=0)throw std::invalid_argument("Camera lens settings");
  auto f=unit(sub(camera.target,camera.position)),right=unit(cross(camera.up,f)),up=cross(f,right);
  float scale=std::tan(camera.verticalFov*.00872664626f);
  RayWorld world=input;world.buildAcceleration();
@@ -131,7 +132,14 @@ inline std::vector<RGB> rayImage(const RayWorld& input,const CinematicCamera& ca
   V3 sum{};for(int s=0;s<samples;s++){
    float u=(2*(x+random01(rng))/w-1)*scale*w/h,v=(1-2*(y+random01(rng))/h)*scale;
    auto d=unit(plus(f,plus(times(right,u),times(up,v))));
-   sum=plus(sum,trace(world,{camera.position,d},5,rng));
+   auto origin=camera.position;
+   if(camera.apertureRadius>0){
+    float radius=camera.apertureRadius*std::sqrt(random01(rng)),angle=6.2831853f*random01(rng);
+    auto focus=plus(origin,times(d,camera.focusDistance/dot(d,f)));
+    origin=plus(origin,plus(times(right,radius*std::cos(angle)),times(up,radius*std::sin(angle))));
+    d=unit(sub(focus,origin));
+   }
+   sum=plus(sum,trace(world,{origin,d},5,rng));
   }
   sum=times(sum,1.f/samples);pixels[size_t(y)*w+x]={channel(sum.x),channel(sum.y),channel(sum.z)};
  }
