@@ -21,6 +21,33 @@ inline std::vector<glm::mat4> jointMatrices(const std::vector<Joint>& joints){
  }
  return skin;
 }
+inline std::vector<glm::mat4> poseMatrices(const std::vector<Joint>& joints){
+ auto copy=joints;for(auto& j:copy)j.inverseBind=glm::mat4(1);return jointMatrices(copy);
+}
+// CCD in mesh-local coordinates; changes pose rotations only, not rest data.
+inline float solveIK(std::vector<Joint>& joints,size_t tip,size_t root,glm::vec3 target,int iterations=24,float tolerance=.001f){
+ if(root>=tip||tip>=joints.size()||iterations<1||iterations>128||!(tolerance>0)||!std::isfinite(tolerance)||!std::isfinite(target.x)||!std::isfinite(target.y)||!std::isfinite(target.z))throw std::invalid_argument("Invalid IK settings");
+ auto initial=poseMatrices(joints);(void)initial;
+ std::vector<size_t> chain;int p=joints[tip].parent;
+ while(p>=0){chain.push_back(size_t(p));if(size_t(p)==root)break;p=joints[p].parent;}
+ if(chain.empty()||chain.back()!=root)throw std::invalid_argument("IK root must be ancestor of tip");
+ for(int j=int(tip);j>=0;j=joints[j].parent)if(glm::length(joints[j].scale-glm::vec3(1))>1e-5f)throw std::invalid_argument("IK requires unit scale along ancestor chain");
+ auto position=[](const glm::mat4& m){return glm::vec3(m[3]);};
+ for(int i=0;i<iterations;i++){
+  auto world=poseMatrices(joints);if(glm::length(position(world[tip])-target)<=tolerance)break;
+  for(auto j:chain){
+   world=poseMatrices(joints);auto pivot=position(world[j]),a=position(world[tip])-pivot,b=target-pivot;
+   if(glm::length(a)<1e-6f||glm::length(b)<1e-6f)continue;
+   a=glm::normalize(a);b=glm::normalize(b);float cosine=std::clamp(glm::dot(a,b),-1.f,1.f);
+   glm::quat delta(1,0,0,0);
+   if(cosine<-.999999f){auto axis=glm::normalize(glm::cross(a,std::abs(a.x)<.9f?glm::vec3(1,0,0):glm::vec3(0,1,0)));delta=glm::angleAxis(3.14159265359f,axis);}
+   else if(cosine<.999999f){auto axis=glm::cross(a,b);delta=glm::normalize(glm::quat(1+cosine,axis.x,axis.y,axis.z));}
+   glm::quat parent(1,0,0,0);if(joints[j].parent>=0)parent=glm::normalize(glm::quat_cast(world[joints[j].parent]));
+   joints[j].rotation=glm::normalize(glm::inverse(parent)*delta*parent*joints[j].rotation);
+  }
+ }
+ return glm::length(position(poseMatrices(joints)[tip])-target);
+}
 struct Weights{std::array<unsigned,4> joints{};std::array<float,4> weight{1,0,0,0};};
 inline Mesh skinMesh(const Mesh& original,const std::vector<Weights>& weights,const std::vector<glm::mat4>& matrices){
  if(original.vertices.size()!=weights.size())throw std::invalid_argument("Skin weight count");
