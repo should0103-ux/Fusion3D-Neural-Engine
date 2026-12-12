@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 import cv2
 import numpy as np
-from stereo_surface import stereo_depth,surface_mesh,build_project
+from stereo_surface import stereo_depth,surface_mesh,build_project,rectify_pair
 
 SPEC={"width":320,"height":192,"focalPixels":240}
 def fixture():
@@ -20,6 +20,16 @@ class StereoTest(unittest.TestCase):
         region=z[20:-20,100:250]
         self.assertGreater(np.isfinite(region).mean(),.8)
         self.assertAlmostEqual(float(np.nanmedian(region)),3.,delta=.1)
+    def test_rectification(self):
+        a,b=fixture()
+        report={"schema":"fusion3d.sparse_sfm.v1","cameras":[
+            {"position":[0,0,0],"target":[0,0,1],"up":[0,1,0]},
+            {"position":[.2,0,0],"target":[.2,0,1],"up":[0,1,0]}]}
+        l,r,spec,baseline=rectify_pair(a,b,SPEC,report)
+        self.assertAlmostEqual(baseline,.2)
+        self.assertEqual(l.shape,a.shape)
+        z=stereo_depth(l,r,spec,baseline,48)
+        self.assertAlmostEqual(float(np.nanmedian(z)),3.,delta=.15)
     def test_discontinuity(self):
         depth=np.ones((192,320),np.float32)*3
         depth[:,160:]=8

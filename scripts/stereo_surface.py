@@ -9,6 +9,7 @@ from camera_recovery import calibration
 
 def stereo_depth(left,right,spec,baseline,num_disparities=64,block=5):
     K,_=calibration(spec)
+    if spec['width']>4096 or spec['height']>4096 or spec['width']*spec['height']>8_400_000:raise ValueError('Stereo image budget exceeded')
     if left.shape!=right.shape or left.ndim!=3 or left.shape!=(spec["height"],spec["width"],3) or left.dtype!=np.uint8 or right.dtype!=np.uint8:
         raise ValueError("Expected matching calibrated BGR images")
     if not math.isfinite(baseline) or baseline<=0 or baseline>10000:
@@ -25,7 +26,7 @@ def stereo_depth(left,right,spec,baseline,num_disparities=64,block=5):
     yy,xx=np.indices((h,w))
     xr=np.rint(xx-dl).astype(np.int32)
     reverse=dr[yy,np.clip(xr,0,w-1)]
-    valid=(dl>=1)&(xr>=0)&(xr<w)&(reverse<0)&(np.abs(dl+reverse)<=1.5)
+    valid=(dl>=1)&(xr>=0)&(xr<w)&(reverse<0)&(reverse>=-num_disparities)&(np.abs(dl+reverse)<=1.5)
     depth=np.full(dl.shape,np.nan,dtype=np.float32)
     depth[valid]=float(K[0,0])*baseline/dl[valid]
     return depth
@@ -68,6 +69,42 @@ def write_obj(path,points,uv,faces):
         for p in uv:f.write("vt "+" ".join(format(v,".9g") for v in p)+"\n")
         for face in faces:f.write("f "+" ".join(f"{int(i)+1}/{int(i)+1}" for i in face)+"\n")
 
+def rectify_pair(left,right,spec,report):
+    """Rectify two calibrated views using the sparse SfM camera solution."""
+    K,_=calibration(spec)
+    if report.get("schema")!="fusion3d.sparse_sfm.v1" or len(report["cameras"])!=2:
+        raise ValueError("Expected two-view sparse SfM report")
+    if left.shape!=right.shape or left.shape!=(spec["height"],spec["width"],3):
+        raise ValueError("Images must match calibration")
+    if spec["width"]>4096 or spec["height"]>4096 or spec["width"]*spec["height"]>8_400_000:
+        raise ValueError("Stereo image budget exceeded")
+    from camera_recovery import FLIP
+    def pose(c):
+        eye=np.array(c["position"],dtype=float)
+        f=np.array(c["target"],dtype=float)-eye
+        f/=np.linalg.norm(f)
+        right=np.cross(c["up"],f);right/=np.linalg.norm(right)
+        up=np.cross(f,right)
+        R=np.stack((right,-up,f))@FLIP
+        if not np.isfinite(R).all() or not np.isfinite(eye).all():raise ValueError("Invalid camera basis")
+        return R,-R@FLIP@eye
+    R0,t0=pose(report["cameras"][0]);R1,t1=pose(report["cameras"][1])
+    R=R1@R0.T;t=t1-R@t0
+    baseline=float(np.linalg.norm(t))
+    if not 1e-6<baseline<10000:raise ValueError("Invalid stereo baseline")
+    size=(spec["width"],spec["height"])
+    distortion=np.zeros(5)
+    A,B,P,Q,_,_,_=cv2.stereoRectify(K,distortion,K,distortion,size,R,t,flags=cv2.CALIB_ZERO_DISPARITY,alpha=0)
+    if abs(Q[1,3])>1e-4 or Q[0,3]>=0:raise ValueError("Expected positive horizontal disparity; try reversing image order or another pair")
+    # Existing depth/mesh pipeline assumes centered intrinsics; translate both images
+    # to the same centered principal point while preserving focal length and disparity.
+    f=float(P[0,0]);newK=np.array([[f,0,size[0]/2],[0,f,size[1]/2],[0,0,1.]])
+    images=[]
+    for image,rot in ((left,A),(right,B)):
+        mx,my=cv2.initUndistortRectifyMap(K,distortion,rot,newK,size,cv2.CV_32FC1)
+        images.append(cv2.remap(image,mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT))
+    return images[0],images[1],{"width":size[0],"height":size[1],"focalPixels":f},baseline
+
 def build_project(left,right,spec,baseline,out,num_disparities=64,stride=2,max_jump=.08):
     depth=stereo_depth(left,right,spec,baseline,num_disparities)
     points,uv,faces=surface_mesh(depth,spec,stride,max_jump)
@@ -89,10 +126,15 @@ def build_project(left,right,spec,baseline,out,num_disparities=64,stride=2,max_j
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("calibration");p.add_argument("left");p.add_argument("right");p.add_argument("output")
-    p.add_argument("--baseline",required=True,type=float);p.add_argument("--disparities",type=int,default=64)
+    group=p.add_mutually_exclusive_group(required=True)
+    group.add_argument("--baseline",type=float);group.add_argument("--sfm-report")
+    p.add_argument("--disparities",type=int,default=64)
     p.add_argument("--stride",type=int,default=2);p.add_argument("--max-jump",type=float,default=.08)
     a=p.parse_args();spec=json.loads(Path(a.calibration).read_text())
     left,right=[cv2.imread(x,cv2.IMREAD_COLOR) for x in (a.left,a.right)]
     if left is None or right is None:raise ValueError("Cannot read stereo image")
-    print(build_project(left,right,spec,a.baseline,a.output,a.disparities,a.stride,a.max_jump))
+    baseline=a.baseline
+    if a.sfm_report:
+        left,right,spec,baseline=rectify_pair(left,right,spec,json.loads(Path(a.sfm_report).read_text()))
+    print(build_project(left,right,spec,baseline,a.output,a.disparities,a.stride,a.max_jump))
 if __name__=="__main__":main()
