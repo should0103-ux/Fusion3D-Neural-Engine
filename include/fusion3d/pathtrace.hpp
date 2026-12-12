@@ -1,6 +1,9 @@
 #pragma once
 #include "fusion3d/scene_render.hpp"
 #include <random>
+#include <numeric>
+#include <thread>
+#include <atomic>
 namespace fusion3d {
 inline V3 plus(V3 a,V3 b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
 inline V3 times(V3 a,float b){return {a.x*b,a.y*b,a.z*b};}
@@ -13,7 +16,60 @@ struct Triangle{V3 a,b,c;Surface material;};
 struct RayHit{float t=1e30f;V3 normal{};Surface material{};};
 struct PointLight{V3 position{-3,5,-4};V3 power{65,62,55};};
 class RayWorld{
+ struct Bounds {
+  V3 lo{1e30f,1e30f,1e30f},hi{-1e30f,-1e30f,-1e30f};
+  void expand(V3 v){lo={std::min(lo.x,v.x),std::min(lo.y,v.y),std::min(lo.z,v.z)};hi={std::max(hi.x,v.x),std::max(hi.y,v.y),std::max(hi.z,v.z)};}
+  bool intersects(Ray r,float maxT)const{
+   float nearT=.001f,farT=maxT;
+   const float o[]={r.origin.x,r.origin.y,r.origin.z},d[]={r.direction.x,r.direction.y,r.direction.z},a[]={lo.x,lo.y,lo.z},b[]={hi.x,hi.y,hi.z};
+   for(int k=0;k<3;k++){
+    if(std::abs(d[k])<1e-12f){if(o[k]<a[k]||o[k]>b[k])return false;continue;}
+    float x=(a[k]-o[k])/d[k],y=(b[k]-o[k])/d[k];if(x>y)std::swap(x,y);
+    nearT=std::max(nearT,x);farT=std::min(farT,y);if(nearT>farT)return false;
+   }
+   return true;
+  }
+ };
+ struct Node{Bounds bounds;size_t start=0,count=0;int left=-1,right=-1;};
+ std::vector<Node> nodes;
+ std::vector<size_t> order;
+ size_t builtCount=0;
+ static float centroid(const Triangle& q,int axis){
+  if(axis==0)return (q.a.x+q.b.x+q.c.x)/3;
+  if(axis==1)return (q.a.y+q.b.y+q.c.y)/3;
+  return (q.a.z+q.b.z+q.c.z)/3;
+ }
+ int buildNode(size_t start,size_t end){
+  Node n;n.start=start;n.count=end-start;
+  for(size_t i=start;i<end;i++){auto& q=triangles[order[i]];n.bounds.expand(q.a);n.bounds.expand(q.b);n.bounds.expand(q.c);}
+  int idx=int(nodes.size());nodes.push_back(n);
+  if(end-start<=4)return idx;
+  auto d=sub(n.bounds.hi,n.bounds.lo);int axis=d.x>d.y?(d.x>d.z?0:2):(d.y>d.z?1:2);
+  auto mid=start+(end-start)/2;
+  std::nth_element(order.begin()+start,order.begin()+mid,order.begin()+end,[&](size_t a,size_t b){return centroid(triangles[a],axis)<centroid(triangles[b],axis);});
+  int left=buildNode(start,mid),right=buildNode(mid,end);
+  nodes[idx].left=left;nodes[idx].right=right;nodes[idx].count=0;return idx;
+ }
+ static bool triangleHit(const Triangle& q,Ray r,RayHit& h){
+   auto e1=sub(q.b,q.a),e2=sub(q.c,q.a),p=cross(r.direction,e2);
+   float det=dot(e1,p);if(std::abs(det)<1e-7f)return false;
+   auto v=sub(r.origin,q.a);float u=dot(v,p)/det;if(u<0||u>1)return false;
+   auto k=cross(v,e1);float b=dot(r.direction,k)/det;if(b<0||u+b>1)return false;
+   float t=dot(e2,k)/det;if(t<.001f||t>=h.t)return false;
+   auto raw=cross(e1,e2);if(dot(raw,raw)<1e-12f)return false;
+   auto n=unit(raw);h={t,dot(n,r.direction)>0?times(n,-1):n,q.material};return true;
+ }
+ bool traverse(int i,Ray r,RayHit& h)const{
+  const auto& n=nodes[i];if(!n.bounds.intersects(r,h.t))return false;
+  bool found=false;
+  if(n.count){for(size_t j=n.start;j<n.start+n.count;j++)found=triangleHit(triangles[order[j]],r,h)||found;}
+  else{found=traverse(n.left,r,h);found=traverse(n.right,r,h)||found;}
+  return found;
+ }
 public:
+ // Rebuild after editing triangle positions; rayImage rebuilds on its private copy.
+ void buildAcceleration(){nodes.clear();order.resize(triangles.size());std::iota(order.begin(),order.end(),size_t(0));builtCount=triangles.size();if(!order.empty())buildNode(0,order.size());}
+
  std::vector<Sphere> spheres;
  std::vector<Triangle> triangles;
  PointLight light;
@@ -31,14 +87,8 @@ public:
    auto n=times(sub(plus(r.origin,times(r.direction,t)),s.center),1/s.radius);
    h={t,dot(n,r.direction)>0?times(n,-1):n,s.material};found=true;
   }
-  for(const auto& q:triangles){
-   auto e1=sub(q.b,q.a),e2=sub(q.c,q.a),p=cross(r.direction,e2);
-   float det=dot(e1,p);if(std::abs(det)<1e-7f)continue;
-   auto v=sub(r.origin,q.a);float u=dot(v,p)/det;if(u<0||u>1)continue;
-   auto k=cross(v,e1);float b=dot(r.direction,k)/det;if(b<0||u+b>1)continue;
-   float t=dot(e2,k)/det;if(t<.001f||t>=h.t)continue;
-   auto n=unit(cross(e1,e2));h={t,dot(n,r.direction)>0?times(n,-1):n,q.material};found=true;
-  }
+  if(!nodes.empty()&&builtCount==triangles.size())found=traverse(0,r,h)||found;
+  else for(const auto& q:triangles)found=triangleHit(q,r,h)||found;
   return found;
  }
 };
@@ -68,13 +118,16 @@ inline V3 trace(const RayWorld& world,Ray r,int depth,std::mt19937& rng){
  }else direction=hemisphere(h.normal,rng);
  return plus(direct,mul(m.albedo,trace(world,{o,direction},depth-1,rng)));
 }
-inline std::vector<RGB> rayImage(const RayWorld& world,const CinematicCamera& camera,int w,int h,int samples){
+inline std::vector<RGB> rayImage(const RayWorld& input,const CinematicCamera& camera,int w,int h,int samples,unsigned workers=0){
  if(w<1||h<1||w>4096||h>4096||samples<1||samples>1024||!(camera.verticalFov>1&&camera.verticalFov<179))throw std::invalid_argument("Ray render settings");
  auto f=unit(sub(camera.target,camera.position)),right=unit(cross(camera.up,f)),up=cross(f,right);
  float scale=std::tan(camera.verticalFov*.00872664626f);
- std::vector<RGB> pixels(size_t(w)*h);std::mt19937 rng(1042);
+ RayWorld world=input;world.buildAcceleration();
+ std::vector<RGB> pixels(size_t(w)*h);std::atomic<int> nextRow{0};
  auto channel=[](float v){v=std::max(0.f,v);return static_cast<unsigned char>(255*std::pow(v/(1+v),1/2.2f)+.5f);};
- for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+ auto renderRows=[&]{
+ for(int y=nextRow.fetch_add(1);y<h;y=nextRow.fetch_add(1))for(int x=0;x<w;x++){
+  std::mt19937 rng(static_cast<unsigned>(1042u+size_t(y)*w+x));
   V3 sum{};for(int s=0;s<samples;s++){
    float u=(2*(x+random01(rng))/w-1)*scale*w/h,v=(1-2*(y+random01(rng))/h)*scale;
    auto d=unit(plus(f,plus(times(right,u),times(up,v))));
@@ -82,6 +135,10 @@ inline std::vector<RGB> rayImage(const RayWorld& world,const CinematicCamera& ca
   }
   sum=times(sum,1.f/samples);pixels[size_t(y)*w+x]={channel(sum.x),channel(sum.y),channel(sum.z)};
  }
+ };
+ unsigned count=std::clamp(workers?workers:std::thread::hardware_concurrency(),1u,16u);
+ count=std::min(count,static_cast<unsigned>(h));
+ {std::vector<std::jthread> threads;for(unsigned i=1;i<count;i++)threads.emplace_back(renderRows);renderRows();}
  return pixels;
 }
 inline void saveRayImage(const std::string& path,int w,int h,const std::vector<RGB>& pixels){
