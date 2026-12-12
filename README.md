@@ -61,3 +61,9 @@ With official Blender 4.5.3 installed, export a native scene with scripts/usd_ex
 
 ### Reversible native scene editing
 The browser editor now has bounded snapshot Undo/Redo (40 entries, approximately 32 MiB per stack), buttons and Ctrl/Cmd-Z / Ctrl/Cmd-Shift-Z shortcuts outside editable input fields. Scene-changing actions, including file import and generated scene replacement, are undoable while selection and scrubbing alone do not create history entries. Failed synchronous edits restore the previous scene. This is in-session history, not persistent project history or a full professional modeling command system.
+
+### Timeline keyframe inspector
+Select an object, material or active-camera track, then jump to, retime, delete or change interpolation of individual authored keys. Operations use the existing undo/redo transaction. Retiming rejects collisions. Camera keys use shot-relative times. Core regression passed; full browser interaction acceptance remains open.
+
+### Optional native point-light USD interchange
+Add `--include-lights` to `scripts/usd_export.py` and `--require-lights` to `scripts/blender_bridge.py` to export evaluated native point light samples and require actual imported editable lights, without adding the preview lamp. The original preview fallback remains available for older files. Intensity mapping is approximate; world lighting, radiometric parity and animated light import fidelity are not claimed. Actual Blender lighting acceptance is configured, pending.
