@@ -20,31 +20,40 @@ def parse_response(text):
     scene=compile_plan(plan)
     return plan,scene
 
+class LocalPlanner:
+    """Load pinned model once and retain distinct raw responses for each shot."""
+    def __init__(self):
+        import torch
+        from transformers import AutoTokenizer,AutoModelForCausalLM
+        self.torch=torch
+        torch.set_num_threads(min(4,torch.get_num_threads()))
+        self.tokenizer=AutoTokenizer.from_pretrained(MODEL,revision=REVISION,trust_remote_code=False)
+        self.model=AutoModelForCausalLM.from_pretrained(MODEL,revision=REVISION,trust_remote_code=False,torch_dtype=torch.float32,use_safetensors=True).eval()
+    def infer(self,prompt,output):
+        if not isinstance(prompt,str) or not 1<=len(prompt.strip())<=1000:raise ValueError("Invalid prompt")
+        output=Path(output)
+        if output.exists():raise FileExistsError("Choose new output folder")
+        torch=self.torch;tokenizer=self.tokenizer;model=self.model
+        messages=[{"role":"system","content":INSTRUCTION},{"role":"user","content":prompt}]
+        tokens=tokenizer.apply_chat_template(messages,tokenize=True,add_generation_prompt=True,return_tensors="pt")
+        start=time.monotonic()
+        with torch.inference_mode():
+            result=model.generate(tokens,attention_mask=torch.ones_like(tokens),max_new_tokens=640,do_sample=False,pad_token_id=tokenizer.eos_token_id)
+        elapsed=time.monotonic()-start
+        generated=result[0,tokens.shape[-1]:]
+        text=tokenizer.decode(generated,skip_special_tokens=True)
+        output.mkdir(parents=True)
+        (output/"raw-response.txt").write_text(text,encoding="utf-8")
+        plan,scene=parse_response(text)
+        (output/"plan.json").write_text(json.dumps(plan,indent=2,allow_nan=False))
+        (output/"scene.json").write_text(json.dumps(scene,indent=2,allow_nan=False))
+        report={"model":MODEL,"revision":REVISION,"prompt":prompt,"generated_tokens":int(generated.numel()),"seconds":elapsed,"response_sha256":hashlib.sha256(text.encode()).hexdigest(),"fallback_used":False,"scene_sha256":hashlib.sha256((output/"scene.json").read_bytes()).hexdigest()}
+        (output/"report.json").write_text(json.dumps(report,indent=2))
+        return scene
+
+
 def infer(prompt,output):
-    import torch
-    from transformers import AutoTokenizer,AutoModelForCausalLM
-    if not isinstance(prompt,str) or not 1<=len(prompt.strip())<=1000:raise ValueError("Invalid prompt")
-    output=Path(output)
-    if output.exists():raise FileExistsError("Choose new output folder")
-    torch.set_num_threads(min(4,torch.get_num_threads()))
-    tokenizer=AutoTokenizer.from_pretrained(MODEL,revision=REVISION,trust_remote_code=False)
-    model=AutoModelForCausalLM.from_pretrained(MODEL,revision=REVISION,trust_remote_code=False,torch_dtype=torch.float32,use_safetensors=True).eval()
-    messages=[{"role":"system","content":INSTRUCTION},{"role":"user","content":prompt}]
-    tokens=tokenizer.apply_chat_template(messages,tokenize=True,add_generation_prompt=True,return_tensors="pt")
-    start=time.monotonic()
-    with torch.inference_mode():
-        result=model.generate(tokens,attention_mask=torch.ones_like(tokens),max_new_tokens=640,do_sample=False,pad_token_id=tokenizer.eos_token_id)
-    elapsed=time.monotonic()-start
-    generated=result[0,tokens.shape[-1]:]
-    text=tokenizer.decode(generated,skip_special_tokens=True)
-    output.mkdir(parents=True)
-    (output/"raw-response.txt").write_text(text,encoding="utf-8")
-    plan,scene=parse_response(text)
-    (output/"plan.json").write_text(json.dumps(plan,indent=2,allow_nan=False))
-    (output/"scene.json").write_text(json.dumps(scene,indent=2,allow_nan=False))
-    report={"model":MODEL,"revision":REVISION,"prompt":prompt,"generated_tokens":int(generated.numel()),"seconds":elapsed,"response_sha256":hashlib.sha256(text.encode()).hexdigest(),"fallback_used":False,"scene_sha256":hashlib.sha256((output/"scene.json").read_bytes()).hexdigest()}
-    (output/"report.json").write_text(json.dumps(report,indent=2))
-    return scene
+    return LocalPlanner().infer(prompt,output)
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("prompt");p.add_argument("output");a=p.parse_args()
