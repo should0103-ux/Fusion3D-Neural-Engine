@@ -18,7 +18,7 @@ inline V3 times(V3 a,float b){return {a.x*b,a.y*b,a.z*b};}
 inline V3 mul(V3 a,V3 b){return {a.x*b.x,a.y*b.y,a.z*b.z};}
 inline V3 reflect(V3 d,V3 n){return sub(d,times(n,2*dot(d,n)));}
 struct Ray{V3 origin,direction;};
-struct Surface{V3 albedo{.8f,.8f,.8f};float metallic=0,roughness=.5f;std::shared_ptr<const Texture> colorMap,roughnessMap,metallicMap,normalMap;float normalStrength=1;V3 emission{};float transmission=0,ior=1.5f;bool smooth=false;float subsurface=0;V3 scatterColor{1,.45f,.25f};float scatterDistance=.08f;};
+struct Surface{V3 albedo{.8f,.8f,.8f};float metallic=0,roughness=.5f;std::shared_ptr<const Texture> colorMap,roughnessMap,metallicMap,normalMap;float normalStrength=1;V3 emission{};float transmission=0,ior=1.5f;bool smooth=false;float subsurface=0;V3 scatterColor{1,.45f,.25f};float scatterDistance=.08f;size_t objectId=0;};
 struct Sphere{V3 center;float radius;Surface material;};
 struct Triangle{V3 a,b,c;Surface material;std::array<std::array<float,2>,3> uv{};std::array<V3,3> normals{};bool smooth=false;std::array<V3,3> tangents{};std::array<float,3> tangentSigns{};bool hasTangents=false;};
 struct RayHit{float t=1e30f;V3 normal{};Surface material{};V3 geometricNormal{};bool frontFace=true;};

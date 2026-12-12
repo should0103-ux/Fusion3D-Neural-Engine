@@ -334,8 +334,10 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
   if(!doc.at("lights").is_array())throw std::invalid_argument("Expected light array");
   for(const auto& light:doc.at("lights"))frame.world.additionalLights.push_back(readLight(light));
  }
+ size_t objectId=0;
  for(const auto& obj:doc.at("objects")){
   auto kind=obj.at("type").get<std::string>();auto material=documentMaterial(obj.value("material",Json::object()),time,textures);
+  material.objectId=++objectId;
   if(kind=="sphere"){
    float r=scalar(obj.at("radius"));if(!(r>0))throw std::invalid_argument("Radius must be positive");
    frame.world.spheres.push_back({animatedVector(obj.at("position"),time),r,material});

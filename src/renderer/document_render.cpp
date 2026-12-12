@@ -1,5 +1,6 @@
 #include "fusion3d/motion_blur.hpp"
 #include "fusion3d/cycles_xml.hpp"
+#include "fusion3d/selection_mask.hpp"
 #include <filesystem>
 #include <cstdio>
 #include <iostream>
@@ -10,7 +11,9 @@
 int main(int argc,char** argv){
  using namespace fusion3d;
  try{
-  bool cycles=argc>1&&std::string(argv[1])=="--cycles-xml";
+  std::string selected;bool mask=argc>1&&std::string(argv[1])=="--mask-object";
+  if(mask){if(argc<3||std::string(argv[2]).empty())throw std::invalid_argument("Missing selection name");selected=argv[2];argc-=2;argv+=2;}
+  bool cycles=!mask&&argc>1&&std::string(argv[1])=="--cycles-xml";
   if(cycles){--argc;++argv;}
   if(argc!=3&&argc!=5)throw std::invalid_argument("Usage: FusionDocumentRender scene.json output-directory [firstFrame lastFrameInclusive]");
   std::ifstream file(argv[1]);if(!file)throw std::runtime_error("Scene file not found");Json doc;file>>doc;
@@ -25,6 +28,12 @@ int main(int argc,char** argv){
   float speed=scalar(settings.value("motionSpeed",Json(1)));if(speed<0||speed>100)throw std::invalid_argument("Motion speed");
   float shutter=scalar(settings.value("shutter",Json(0)));int temporal=settings.value("temporalSteps",1);
   if(shutter<0||shutter>1||temporal<1||temporal>64||temporal>samples)throw std::invalid_argument("Invalid temporal render settings");
+  size_t selectedId=0;
+  if(mask){
+   if(shutter>0&&temporal>1)throw std::invalid_argument("Selection mask requires no temporal motion blur");
+   size_t id=0;for(const auto& obj:doc.at("objects")){++id;if(obj.value("name",std::string{})==selected){if(selectedId)throw std::invalid_argument("Ambiguous selection name");selectedId=id;}}
+   if(!selectedId)throw std::invalid_argument("Selection object not found");
+  }
   bool useOIDN=settings.value("neuralDenoise",false);
   int denoise=settings.value("denoiseRadius",0);
   if(denoise<0||denoise>4)throw std::invalid_argument("Invalid denoise radius");
@@ -73,6 +82,11 @@ int main(int argc,char** argv){
 #endif
   std::filesystem::path dir=argv[2];std::filesystem::create_directories(dir);
   for(int i=first;i<=last;i++){
+   if(mask){
+    auto frame=documentFrame(doc,float(i)/fps*speed,resolve,textures,animated);
+    char name[32];std::snprintf(name,sizeof name,"mask%05d.png",i);
+    saveSelectionPNG((dir/name).string(),w,h,selectionMask(frame,w,h,selectedId));continue;
+   }
    if(cycles){
     char name[32];std::snprintf(name,sizeof name,"frame%05d.xml",i);
     if(shutter>0&&temporal>1)throw std::invalid_argument("Cycles bridge: temporal motion blur not supported yet");

@@ -5,10 +5,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev libembree-dev python3-opencv glslang-tools
+      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev libembree-dev python3-opencv python3-pil glslang-tools
       - run: cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DFUSION3D_REQUIRE_EMBREE=ON -DFUSION3D_REQUIRE_COMPUTE=ON -DFUSION3D_REQUIRE_MIKKTSPACE=ON -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
+      - name: Verify native object selection masks
+        run: |
+          /usr/bin/python3 scripts/selection_mask_acceptance.py build/FusionDocumentRender assets/scenes/selection-mask.json build/selection-masks
       - name: Verify standalone Cycles XML bridge
         run: |
           build/FusionDocumentRender --cycles-xml assets/scenes/cycles-study.json build/cycles-xml 0 11
@@ -191,6 +194,8 @@ jobs:
             fusion-one-command.mp4
             fusion-humanoid-rig.mp4
             fusion-one-command-report.json
+            build/selection-masks/mask*.png
+            build/selection-masks/composite*.png
           retention-days: 7
           if-no-files-found: error
 

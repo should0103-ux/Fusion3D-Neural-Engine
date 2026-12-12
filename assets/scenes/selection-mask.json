@@ -1,0 +1,73 @@
+{
+  "render": {
+    "width": 128,
+    "height": 128,
+    "fps": 24,
+    "frames": 5,
+    "samples": 4
+  },
+  "camera": {
+    "position": [
+      0,
+      0,
+      -5
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "fov": 45
+  },
+  "objects": [
+    {
+      "name": "Subject",
+      "type": "sphere",
+      "position": {
+        "keys": [
+          {
+            "time": 0,
+            "value": [
+              -1,
+              0,
+              0
+            ]
+          },
+          {
+            "time": 0.16666666666666666,
+            "value": [
+              1,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "radius": 0.7,
+      "material": {
+        "albedo": [
+          0.2,
+          0.6,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Occluder",
+      "type": "sphere",
+      "position": [
+        0,
+        0,
+        -1
+      ],
+      "radius": 0.35,
+      "material": {
+        "albedo": [
+          0.8,
+          0.2,
+          0.15
+        ]
+      }
+    }
+  ]
+}

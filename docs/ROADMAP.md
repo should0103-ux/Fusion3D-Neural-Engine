@@ -55,3 +55,5 @@ Real TripoSR textured object generation verified (run 48951616201). Optional mas
 Facial expression capture via MediaPipe and editable explicit morph mapping implemented; existing authored facial morphs required. Real model smoke test pending; complete facial rig creation, accurate performance capture and high-quality character generation remain open.
 
 Actual face blendshape inference and native mapped-morph render passed (48954839815). Actual speech-to-editable-viseme CI configured with Rhubarb and original synthesized voice; results pending. Production facial animation quality and full realistic character rig remain open.
+
+Native object-selection binary mask export added for neural video refinement, with first-visible-surface occlusion and frame-index matching. Anti-aliased/blurred/transmitted masks and actual video model inference remain open. Source geometry preserved.
