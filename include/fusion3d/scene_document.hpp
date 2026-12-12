@@ -113,7 +113,8 @@ inline Mesh documentInlineMesh(const Json& obj){
 struct DocumentFrame{RayWorld world;CinematicCamera camera;};
 struct DocumentMeshPart{Mesh mesh;V3 albedo{.8f,.8f,.8f};};
 using MeshResolver=std::function<const std::vector<DocumentMeshPart>&(const std::string&)>;
-inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver& resolve={},const TextureResolver& textures={}){
+using AnimatedMeshResolver=std::function<std::vector<DocumentMeshPart>(const std::string&,unsigned,float,bool)>;
+inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver& resolve={},const TextureResolver& textures={},const AnimatedMeshResolver& animated={}){
  if(!std::isfinite(time))throw std::invalid_argument("Invalid time");
 
  DocumentFrame frame;const auto& cam=doc.at("camera");
@@ -145,8 +146,16 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
     frame.world.addMesh(documentDeform(documentInlineMesh(obj),obj,time),transform,material);
     continue;
    }
-   if(!resolve)throw std::invalid_argument("No asset resolver");
-   const auto& parts=resolve(obj.at("asset").get<std::string>());
+   auto name=obj.at("asset").get<std::string>();
+   std::vector<DocumentMeshPart> posed;
+   if(obj.contains("clip")){
+    if(!animated)throw std::invalid_argument("No animated asset resolver");
+    if(obj.contains("rig")||obj.contains("morphs"))throw std::invalid_argument("Imported clip cannot be combined with explicit deformation yet");
+    auto clip=obj.at("clip").get<int>();if(clip<0)throw std::invalid_argument("Invalid clip index");
+    float speed=scalar(obj.value("clipSpeed",Json(1))),offset=scalar(obj.value("clipOffset",Json(0)));
+    posed=animated(name,unsigned(clip),time*speed+offset,obj.value("loop",true));
+   }else if(!resolve)throw std::invalid_argument("No asset resolver");
+   const auto& parts=obj.contains("clip")?posed:resolve(name);
    if(parts.size()!=1&&(obj.contains("rig")||obj.contains("morphs")))throw std::invalid_argument("Explicit rig requires a single mesh part");
    for(const auto& part:parts){
     auto surface=material;if(!obj.contains("material")||!obj.at("material").contains("albedo"))surface.albedo=surface.colorMap?V3{1,1,1}:part.albedo;
