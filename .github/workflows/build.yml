@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev libembree-dev
+      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev libembree-dev python3-opencv
       - run: cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DFUSION3D_REQUIRE_EMBREE=ON -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
@@ -44,6 +44,8 @@ jobs:
           python3 editor/ai_scene_test.py
           python3 scripts/dialogue_test.py
           python3 scripts/neural_asset_test.py
+          /usr/bin/python3 scripts/reference_analysis_test.py
+          python3 scripts/reference_timing_test.py
           ffmpeg -hide_banner -loglevel error -i build/studio-frames/frame00000.ppm -frames:v 1 fusion-studio.png
       - name: Export imported skeletal clip
         run: |

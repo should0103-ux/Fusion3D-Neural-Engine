@@ -19,3 +19,5 @@ Each module requires automated tests and documented limitations. Photorealism an
 Calibrated silhouette visual hull is an initial image-to-mesh milestone; neural reconstruction and real reference evaluation remain open.
 
 Optional local TripoSR adapter is implemented; model weights, real inference and quality benchmarks remain unverified.
+
+Reference analysis: candidate hard cuts, approximate 2D dominant motion and authored camera timing import are implemented; actual 3D pose recovery and video-to-geometry are pending.
