@@ -38,8 +38,23 @@ def read_frame(path):
         groups[name]=(p,idx,counts,shaders[name],normals)
     return camera.attrib,matrix,groups
 
-def export(scene,output,renderer,first=0,last=0):
-    from pxr import Usd,UsdGeom,UsdShade,Gf,Vt,Sdf
+
+def read_lights(path):
+    root=ET.parse(path).getroot()
+    lights=[]
+    for transform in root.findall("transform"):
+        node=transform.find("state/light")
+        if node is None:continue
+        if node.get("light_type")!="point":raise ValueError("Unsupported light type")
+        p=floats(transform.get("translate"),3)
+        power=floats(node.get("strength"),3)
+        radius=float(node.get("radius"))
+        if min(power)<0 or not math.isfinite(radius) or radius<0:raise ValueError("Invalid light")
+        lights.append(((p[0],p[1],-p[2]),power,radius))
+    return lights
+
+def export(scene,output,renderer,first=0,last=0,include_lights=False):
+    from pxr import Usd,UsdGeom,UsdShade,UsdLux,Gf,Vt,Sdf
     scene=Path(scene).resolve(strict=True);output=Path(output).resolve()
     renderer=Path(renderer).resolve(strict=True)
     if output.exists() or output.suffix not in (".usd",".usda"):raise ValueError("Choose new .usd or .usda output")
@@ -59,9 +74,26 @@ def export(scene,output,renderer,first=0,last=0):
         camera_op=cam.AddTransformOp()
         reference=None
         objects={}
+        light_objects=[]
         for frame in range(first,last+1):
             c,m,groups=read_frame(tmp/f"frame{frame:05d}.xml")
             time=Usd.TimeCode(frame)
+            if include_lights:
+                evaluated=read_lights(tmp/f"frame{frame:05d}.xml")
+                if frame==first:
+                    for i in range(len(evaluated)):
+                        lamp=UsdLux.SphereLight.Define(stage,f"/Fusion3D/Lights/Point_{i:03d}")
+                        lamp.CreateNormalizeAttr(True)
+                        light_objects.append((lamp,lamp.AddTranslateOp()))
+                if len(evaluated)!=len(light_objects):raise ValueError("Changing light count not supported")
+                for (lamp,op),(position,power,radius) in zip(light_objects,evaluated):
+                    level=max(power)
+                    color=[v/level for v in power] if level else [1.,1.,1.]
+                    op.Set(Gf.Vec3d(*position),time)
+                    lamp.CreateColorAttr().Set(Gf.Vec3f(*color),time)
+                    lamp.CreateIntensityAttr().Set(level,time)
+                    lamp.CreateRadiusAttr().Set(radius,time)
+                    lamp.CreateTreatAsPointAttr().Set(radius==0,time)
             signatures={name:(tuple(idx),tuple(counts),len(p)) for name,(p,idx,counts,mat,normals) in groups.items()}
             if reference is None:reference=signatures
             elif signatures!=reference:raise ValueError("Changing topology or group structure not supported")
@@ -108,4 +140,5 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("scene");p.add_argument("output");p.add_argument("--renderer",default="build/FusionDocumentRender")
     p.add_argument("--first",type=int,default=0);p.add_argument("--last",type=int,default=0)
-    a=p.parse_args();print(export(a.scene,a.output,a.renderer,a.first,a.last))
+    p.add_argument("--include-lights",action="store_true")
+    a=p.parse_args();print(export(a.scene,a.output,a.renderer,a.first,a.last,a.include_lights))
