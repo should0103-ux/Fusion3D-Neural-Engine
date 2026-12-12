@@ -12,6 +12,7 @@ import sys
 import xml.etree.ElementTree as ET
 import bpy
 from mathutils import Matrix,Vector,Quaternion
+from mathutils.kdtree import KDTree
 
 C=Matrix(((1,0,0),(0,0,-1),(0,1,0)))
 def vector(v):
@@ -109,7 +110,12 @@ def check(scene,obj,count,xml_folder):
         numbers=list(map(float,nodes[0].get("P").split()))
         expected=[Vector(numbers[k:k+3]) for k in range(0,len(numbers),3)]
         # Native XML expands triangles, while Blender retains indexed vertices.
-        error=max(max(min((p-q).length for q in actual) for p in expected),max(min((p-q).length for q in expected) for p in actual))
+        def nearest_error(a,b):
+            tree=KDTree(len(b))
+            for idx,p in enumerate(b):tree.insert(p,idx)
+            tree.balance()
+            return max(tree.find(p)[2] for p in a)
+        error=max(nearest_error(expected,actual),nearest_error(actual,expected))
         if error>2e-4:raise RuntimeError(f"Native/Blender skin mismatch at frame {i}: {error}")
         errors.append(error);motions.append([list(p) for p in actual])
     if max((Vector(a)-Vector(b)).length for a,b in zip(motions[0],motions[-1]))<.01:raise RuntimeError("No native rig movement")
