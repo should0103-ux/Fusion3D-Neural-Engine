@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "f0d389045d4602fbe76ba21b5f0d86abda4cd3d2",
+  "as_of_commit": "4c8feb97c895cef0973ccc6b29f1e8f0dbfd7be2",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -43,7 +43,7 @@
       "id": "G07",
       "title": "Character rigging, IK, retargeting and motion",
       "score": 1,
-      "evidence": "Native rigs and clips verified; editable authored limb target compiler independent-tools passed in 48997816879; native render and natural multi-character motion acceptance remain open."
+      "evidence": "Native rigs, clips and actual authored IK limb motion rendering verified in 48997816879; natural multi-character motion and editing remain open."
     },
     {
       "id": "G08",
@@ -79,7 +79,7 @@
       "id": "G13",
       "title": "Text-to-scene and storyboard generation",
       "score": 1,
-      "evidence": "Local protocol plus pinned Qwen2.5-0.5B actual CPU inference pipeline and prompt-specific render test implemented; real inference CI 48998059445 in progress; complex planning acceptance remains open."
+      "evidence": "Actual pinned Qwen2.5 CPU red-sphere inference and native video passed 48998059445; reusable model and two-prompt production with provenance added, CI 48998487623 running; complex planning remains open."
     },
     {
       "id": "G14",
@@ -97,7 +97,7 @@
       "id": "G16",
       "title": "Persistent world and character continuity",
       "score": 1,
-      "evidence": "Pinned world registry verified; optional cross-shot named character identity fingerprint with asset hash, geometry and rig bind checks integrated; CI 48998154973 queued. Automatic identity discovery and semantic consistency remain open."
+      "evidence": "Pinned worlds verified; single-object identity unit and native production jobs passed in 48998154973; grouped body/hair identity with atomic validation added, CI 48998571223 queued; automatic semantic continuity remains open."
     },
     {
       "id": "G17",
@@ -147,12 +147,15 @@
     48992379423,
     48997532282,
     48997532291,
-    48997599106
+    48997599106,
+    48997816879,
+    48998059445
   ],
   "pending_runs": [
-    48997816879,
-    48998059445,
-    48998154973
+    48998154973,
+    48998487594,
+    48998487623,
+    48998571223
   ],
   "failed_runs": [
     48992379379
