@@ -67,15 +67,6 @@ jobs:
       - name: Reopen editable Blender scene in a fresh process
         run: |
           blender-4.5.3-linux-x64/blender -b blender-output/scene.blend --python-exit-code 1 --python-expr "import bpy; assert len([o for o in bpy.context.scene.objects if o.type == 'MESH']) == 2; assert bpy.context.scene.camera is not None"
-      - name: Verify persistent base texture and UV transfer in actual Blender
-        run: |
-          python scripts/usd_texture_acceptance.py usd-texture-fixture
-          python scripts/usd_export.py usd-texture-fixture/scene.json textured.usda --include-base-textures --include-lights
-          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_bridge.py -- textured.usda blender-textured --require-base-texture --light-intensity-scale 12
-          python scripts/usd_texture_acceptance.py usd-texture-fixture --verify textured.usda blender-textured
-          mv textured.usda.textures textured-sidecars-moved
-          blender-4.5.3-linux-x64/blender -b blender-textured/scene.blend --python-exit-code 1 --python-expr "import bpy; assert any(i.packed_file and i.size[0]==32 for i in bpy.data.images)"
-          mv textured-sidecars-moved textured.usda.textures
       - name: Verify editable native skeleton transfer and evaluated skin parity
         run: |
           build/FusionDocumentRender --cycles-xml assets/scenes/native-rig-transfer.json native-rig-xml 0 8
@@ -98,6 +89,15 @@ jobs:
           build/FusionDocumentRender --cycles-xml assets/scenes/native-rig-morph-transfer.json native-morph-xml 0 8
           blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_native_rig.py -- assets/scenes/native-rig-morph-transfer.json native-morph-xml native-morph-transfer
           blender-4.5.3-linux-x64/blender -b native-morph-transfer/native-rig.blend --python-exit-code 1 --python-expr "import bpy; m=next(o for o in bpy.context.scene.objects if o.type=='MESH'); k=m.data.shape_keys; assert set(k.key_blocks.keys())=={'Basis','Expression_A','Expression_B'}; assert k.animation_data.action; s=bpy.context.scene; s.frame_set(5); assert abs(k.key_blocks['Expression_A'].value-.8)<1e-5; assert abs(k.key_blocks['Expression_B'].value-.6)<1e-5; s.frame_set(9); assert abs(k.key_blocks['Expression_A'].value+.25)<1e-5"
+      - name: Verify persistent base texture and UV transfer in actual Blender
+        run: |
+          python scripts/usd_texture_acceptance.py usd-texture-fixture
+          python scripts/usd_export.py usd-texture-fixture/scene.json textured.usda --include-base-textures --include-lights
+          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_bridge.py -- textured.usda blender-textured --require-base-texture --light-intensity-scale 12
+          python scripts/usd_texture_acceptance.py usd-texture-fixture --verify textured.usda blender-textured
+          mv textured.usda.textures textured-sidecars-moved
+          blender-4.5.3-linux-x64/blender -b blender-textured/scene.blend --python-exit-code 1 --python-expr "import bpy; assert any(i.packed_file and i.size[0]==32 for i in bpy.data.images)"
+          mv textured-sidecars-moved textured.usda.textures
       - name: Install video encoder
         run: sudo apt-get install -y ffmpeg espeak-ng
       - name: Download separately licensed clothed character
