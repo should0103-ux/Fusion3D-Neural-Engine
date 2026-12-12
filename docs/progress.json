@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "b5a726d575b3b57294d7a76ab96ba097740fcabe",
+  "as_of_commit": "f0d389045d4602fbe76ba21b5f0d86abda4cd3d2",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -43,7 +43,7 @@
       "id": "G07",
       "title": "Character rigging, IK, retargeting and motion",
       "score": 1,
-      "evidence": "Native rigs and clips verified; authored mesh-local limb targets to editable IK tracks implemented, actual render acceptance 48997816879 pending; natural motion and multi-character quality remain"
+      "evidence": "Native rigs and clips verified; editable authored limb target compiler independent-tools passed in 48997816879; native render and natural multi-character motion acceptance remain open."
     },
     {
       "id": "G08",
@@ -79,7 +79,7 @@
       "id": "G13",
       "title": "Text-to-scene and storyboard generation",
       "score": 1,
-      "evidence": "Bounded local model protocol and editable multi-shot compilation; real model and detailed planning benchmarks remain"
+      "evidence": "Local protocol plus pinned Qwen2.5-0.5B actual CPU inference pipeline and prompt-specific render test implemented; real inference CI 48998059445 in progress; complex planning acceptance remains open."
     },
     {
       "id": "G14",
@@ -97,13 +97,13 @@
       "id": "G16",
       "title": "Persistent world and character continuity",
       "score": 1,
-      "evidence": "World registry and full engine/production CI 48991271480 passed; automatic semantic identity remains open"
+      "evidence": "Pinned world registry verified; optional cross-shot named character identity fingerprint with asset hash, geometry and rig bind checks integrated; CI 48998154973 queued. Automatic identity discovery and semantic consistency remain open."
     },
     {
       "id": "G17",
       "title": "Professional unified editor",
       "score": 1,
-      "evidence": "Full timeline CI passed; camera cut core independent-tools job 48997599106 passed, full workflow pending; complete UI and browser interaction acceptance remain open"
+      "evidence": "Full camera cut and timeline core CI 48997599106 passed; full professional editor acceptance remains open."
     },
     {
       "id": "G18",
@@ -145,12 +145,14 @@
     48991693418,
     48992233516,
     48992379423,
-    48997532282
+    48997532282,
+    48997532291,
+    48997599106
   ],
   "pending_runs": [
-    48997532291,
-    48997599106,
-    48997816879
+    48997816879,
+    48998059445,
+    48998154973
   ],
   "failed_runs": [
     48992379379
