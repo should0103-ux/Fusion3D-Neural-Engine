@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {addCameraShot,splitCameraShot,editTrackKey,SceneHistory,clone,sample,setTrack,defaultScene,validate,hexLinear,linearHex,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
+import {editMorphWeight,addCameraShot,splitCameraShot,editTrackKey,SceneHistory,clone,sample,setTrack,defaultScene,validate,hexLinear,linearHex,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
 const scene=validate(defaultScene());assert.equal(scene.objects.length,2);
 let track=setTrack([0,0,0],2,[2,4,6],true,[0,0,0]);assert.deepEqual(sample(track,1,[0,0,0]),[1,2,3]);
 track=setTrack(track,2,[4,4,4],true,[0,0,0]);assert.equal(track.keys.length,2);assert.deepEqual(sample(track,1,[0,0,0]),[2,2,2]);
@@ -95,3 +95,13 @@ for(let i=0;i<200;i++){
 assert.equal(animated[0].camera.position.keys[0].time,0);
 assert.throws(()=>splitCameraShot(Array.from({length:120},(_,i)=>({start:i,end:i+1,camera:shotCamera})),0,.5));
 console.log("Animated camera splitting preserves linear, smooth, step and cubic tracks across both shots");
+
+const morphObject={type:"mesh",vertices:[[0,0,0],[1,0,0]],morphs:[{name:"A",delta:[[1,0,0],[0,1,0]],weight:0},{name:"B",delta:[[0,2,0],[0,0,1]],weight:.5}]};
+editVertex(morphObject,0,0,[0,0,1],false);
+editMorphWeight(morphObject,0,1,1,true);
+assert.deepEqual(editedVertices(morphObject,.5),[[.5,1,1],[1,.5,.5]]);
+assert.deepEqual(morphObject.vertices,[[0,0,0],[1,0,0]]);
+assert.throws(()=>editMorphWeight(morphObject,2,1,1,true));
+assert.throws(()=>editMorphWeight(morphObject,0,1,NaN,true));
+assert.throws(()=>editedVertices({...morphObject,morphs:[{delta:[],weight:1}]},0));
+console.log("Editable morph animation and preview composition passed");
