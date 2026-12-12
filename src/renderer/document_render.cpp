@@ -16,11 +16,20 @@ int main(int argc,char** argv){
   float speed=scalar(settings.value("motionSpeed",Json(1)));if(speed<0||speed>100)throw std::invalid_argument("Motion speed");
   const auto root=std::filesystem::canonical(std::filesystem::path(argv[1])).parent_path();
   std::map<std::filesystem::path,std::vector<DocumentMeshPart>> cache;
-  MeshResolver resolve=[&](const std::string& name)->const std::vector<DocumentMeshPart>&{
+  auto assetPath=[&](const std::string& name){
    std::filesystem::path requested(name);
    if(requested.empty()||requested.is_absolute())throw std::invalid_argument("Asset path must be relative");
    auto p=std::filesystem::canonical(root/requested),rel=p.lexically_relative(root);
    if(rel.empty()||*rel.begin()==".."||!std::filesystem::is_regular_file(p))throw std::invalid_argument("Asset outside project directory");
+   return p;
+  };
+  std::map<std::filesystem::path,std::shared_ptr<const Texture>> textureCache;
+  TextureResolver textures=[&](const std::string& name)->std::shared_ptr<const Texture>{
+   auto p=assetPath(name);if(auto i=textureCache.find(p);i!=textureCache.end())return i->second;
+   return textureCache.emplace(p,std::make_shared<const Texture>(Texture::loadPNG(p.string()))).first->second;
+  };
+  MeshResolver resolve=[&](const std::string& name)->const std::vector<DocumentMeshPart>&{
+   auto p=assetPath(name);
    if(auto i=cache.find(p);i!=cache.end())return i->second;
    std::vector<DocumentMeshPart> parts;
 #ifdef FUSION_DOCUMENT_ASSIMP
@@ -37,7 +46,7 @@ int main(int argc,char** argv){
   };
   std::filesystem::path dir=argv[2];std::filesystem::create_directories(dir);
   for(int i=0;i<count;i++){
-   auto frame=documentFrame(doc,float(i)/fps*speed,resolve);auto pixels=rayImage(frame.world,frame.camera,w,h,samples);
+   auto frame=documentFrame(doc,float(i)/fps*speed,resolve,textures);auto pixels=rayImage(frame.world,frame.camera,w,h,samples);
    char name[32];std::snprintf(name,sizeof name,"frame%05d.ppm",i);saveRayImage((dir/name).string(),w,h,pixels);
   }
   std::cout<<"Rendered "<<count<<" frames\n";
