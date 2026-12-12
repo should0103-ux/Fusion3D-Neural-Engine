@@ -6,6 +6,9 @@
 #include <atomic>
 #include <memory>
 #include "fusion3d/texture.hpp"
+#ifdef FUSION_USE_EMBREE
+#include "fusion3d/embree_accel.hpp"
+#endif
 namespace fusion3d {
 inline V3 plus(V3 a,V3 b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
 inline V3 times(V3 a,float b){return {a.x*b,a.y*b,a.z*b};}
@@ -53,6 +56,9 @@ class RayWorld{
  std::vector<Node> nodes;
  std::vector<size_t> order;
  size_t builtCount=0;
+#ifdef FUSION_USE_EMBREE
+ std::shared_ptr<const EmbreeAcceleration> embree;
+#endif
  static float centroid(const Triangle& q,int axis){
   if(axis==0)return (q.a.x+q.b.x+q.c.x)/3;
   if(axis==1)return (q.a.y+q.b.y+q.c.y)/3;
@@ -75,6 +81,10 @@ class RayWorld{
    auto v=sub(r.origin,q.a);float u=dot(v,p)/det;if(u<0||u>1)return false;
    auto k=cross(v,e1);float b=dot(r.direction,k)/det;if(b<0||u+b>1)return false;
    float t=dot(e2,k)/det;if(t<.001f||t>=h.t)return false;
+   return shadeTriangle(q,r,h,t,u,b);
+ }
+ static bool shadeTriangle(const Triangle& q,Ray r,RayHit& h,float t,float u,float b){
+   auto e1=sub(q.b,q.a),e2=sub(q.c,q.a);
    auto raw=cross(e1,e2);if(dot(raw,raw)<1e-12f)return false;
    auto n=unit(raw);float w=1-u-b;
    float tu=w*q.uv[0][0]+u*q.uv[1][0]+b*q.uv[2][0],tv=w*q.uv[0][1]+u*q.uv[1][1]+b*q.uv[2][1];
@@ -98,7 +108,22 @@ class RayWorld{
  }
 public:
  // Rebuild after editing triangle positions; rayImage rebuilds on its private copy.
- void buildAcceleration(){nodes.clear();order.resize(triangles.size());std::iota(order.begin(),order.end(),size_t(0));builtCount=triangles.size();if(!order.empty())buildNode(0,order.size());}
+ bool preferEmbree=true;
+ bool usingEmbree()const{
+#ifdef FUSION_USE_EMBREE
+  return bool(embree);
+#else
+  return false;
+#endif
+ }
+ void buildAcceleration(){
+  nodes.clear();order.clear();builtCount=triangles.size();
+#ifdef FUSION_USE_EMBREE
+  embree.reset();
+  if(preferEmbree&&!triangles.empty()){embree=std::make_shared<EmbreeAcceleration>(triangles);return;}
+#endif
+  order.resize(triangles.size());std::iota(order.begin(),order.end(),size_t(0));if(!order.empty())buildNode(0,order.size());
+ }
 
  std::vector<Sphere> spheres;
  std::vector<Triangle> triangles;
@@ -151,6 +176,16 @@ public:
    if(dot(shading,r.direction)>=0)shading=n;
    h={t,shading,std::move(material),n,front};found=true;
   }
+#ifdef FUSION_USE_EMBREE
+  if(embree&&builtCount==triangles.size()){
+   EmbreeAcceleration::Intersection intersection;
+   if(embree->intersect(r.origin,r.direction,h.t,intersection)){
+    if(shadeTriangle(triangles.at(intersection.primitive),r,h,intersection.t,intersection.u,intersection.v))return true;
+    for(const auto& q:triangles)found=triangleHit(q,r,h)||found;
+   }
+   return found;
+  }
+#endif
   if(!nodes.empty()&&builtCount==triangles.size())found=traverse(0,r,h)||found;
   else for(const auto& q:triangles)found=triangleHit(q,r,h)||found;
   return found;
