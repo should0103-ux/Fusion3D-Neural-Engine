@@ -63,6 +63,10 @@ inline Surface documentMaterial(const Json& j,float time=0,const TextureResolver
  s.transmission=animatedScalar(j.value("transmission",Json(0)),time);
  s.ior=animatedScalar(j.value("ior",Json(1.5)),time);
  s.smooth=j.value("smooth",false);
+ s.subsurface=animatedScalar(j.value("subsurface",Json(0)),time);
+ s.scatterDistance=animatedScalar(j.value("scatterDistance",Json(.08)),time);
+ s.scatterColor=animatedVector(j.value("scatterColor",Json::array({1,.45,.25})),time);
+ if(s.subsurface<0||s.subsurface>1||s.scatterDistance<=0||s.scatterDistance>100||s.scatterColor.x<0||s.scatterColor.y<0||s.scatterColor.z<0||s.scatterColor.x>1||s.scatterColor.y>1||s.scatterColor.z>1)throw std::invalid_argument("Invalid scattering material settings");
  if(s.transmission<0||s.transmission>1||s.ior<1.001f||s.ior>3)throw std::invalid_argument("Invalid dielectric material settings");
  s.normalStrength=animatedScalar(j.value("normalStrength",Json(1)),time);
  s.emission=animatedVector(j.value("emission",Json::array({0,0,0})),time);
