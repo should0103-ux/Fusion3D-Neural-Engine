@@ -19,6 +19,10 @@ inline float segmentFraction(const Json& key,float u){
  if(mode=="linear")return u;
  throw std::invalid_argument("Unknown interpolation mode");
 }
+inline float cubicHermite(float a,float b,float out,float in,float dt,float u){
+ float u2=u*u,u3=u2*u;
+ return (2*u3-3*u2+1)*a+(u3-2*u2+u)*dt*out+(-2*u3+3*u2)*b+(u3-u2)*dt*in;
+}
 inline V3 animatedVector(const Json& j,float time){
  if(j.is_array())return vector3(j);
  const auto& keys=j.at("keys");
@@ -27,7 +31,13 @@ inline V3 animatedVector(const Json& j,float time){
  for(const auto& k:keys){float t=scalar(k.at("time"));if(t<=previous)throw std::invalid_argument("Key times must increase");previous=t;vector3(k.at("value"));}
  if(time<=scalar(keys.front().at("time")))return vector3(keys.front().at("value"));
  for(size_t i=1;i<keys.size();i++){
-  float b=scalar(keys[i].at("time"));if(time<=b){float a=scalar(keys[i-1].at("time")),u=segmentFraction(keys[i-1],(time-a)/(b-a));return plus(times(vector3(keys[i-1].at("value")),1-u),times(vector3(keys[i].at("value")),u));}
+  float b=scalar(keys[i].at("time"));if(time<=b){float a=scalar(keys[i-1].at("time")),u=(time-a)/(b-a);
+   auto p=vector3(keys[i-1].at("value")),q=vector3(keys[i].at("value"));
+   if(keys[i-1].value("interpolation",std::string("linear"))=="cubic"){
+    auto m=vector3(keys[i-1].value("outTangent",Json::array({0,0,0}))),n=vector3(keys[i].value("inTangent",Json::array({0,0,0})));
+    return {cubicHermite(p.x,q.x,m.x,n.x,b-a,u),cubicHermite(p.y,q.y,m.y,n.y,b-a,u),cubicHermite(p.z,q.z,m.z,n.z,b-a,u)};
+   }
+   u=segmentFraction(keys[i-1],u);return plus(times(p,1-u),times(q,u));}
  }
  return vector3(keys.back().at("value"));
 }
@@ -37,7 +47,9 @@ inline float animatedScalar(const Json& j,float time){
  float previous=-std::numeric_limits<float>::infinity();
  for(const auto& k:keys){float t=scalar(k.at("time"));if(t<=previous)throw std::invalid_argument("Key times must increase");previous=t;scalar(k.at("value"));}
  if(time<=scalar(keys.front().at("time")))return scalar(keys.front().at("value"));
- for(size_t i=1;i<keys.size();i++){float b=scalar(keys[i].at("time"));if(time<=b){float a=scalar(keys[i-1].at("time"));return std::lerp(scalar(keys[i-1].at("value")),scalar(keys[i].at("value")),segmentFraction(keys[i-1],(time-a)/(b-a)));}}
+ for(size_t i=1;i<keys.size();i++){float b=scalar(keys[i].at("time"));if(time<=b){float a=scalar(keys[i-1].at("time"));float u=(time-a)/(b-a),p=scalar(keys[i-1].at("value")),q=scalar(keys[i].at("value"));
+   if(keys[i-1].value("interpolation",std::string("linear"))=="cubic")return cubicHermite(p,q,scalar(keys[i-1].value("outTangent",Json(0))),scalar(keys[i].value("inTangent",Json(0))),b-a,u);
+   return std::lerp(p,q,segmentFraction(keys[i-1],u));}}
  return scalar(keys.back().at("value"));
 }
 using TextureResolver=std::function<std::shared_ptr<const Texture>(const std::string&)>;
@@ -138,6 +150,11 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
  }
  const auto& cam=*active;
  frame.camera.position=animatedVector(cam.at("position"),cameraTime);frame.camera.target=animatedVector(cam.at("target"),cameraTime);frame.camera.verticalFov=animatedScalar(cam.value("fov",Json(60)),cameraTime);
+ frame.camera.up=animatedVector(cam.value("up",Json::array({0,1,0})),cameraTime);
+ float roll=animatedScalar(cam.value("roll",Json(0)),cameraTime);
+ auto forward=unit(sub(frame.camera.target,frame.camera.position));
+ auto right=unit(cross(frame.camera.up,forward));auto vertical=cross(forward,right);
+ frame.camera.up=plus(times(vertical,std::cos(roll)),times(right,std::sin(roll)));
  frame.camera.apertureRadius=animatedScalar(cam.value("apertureRadius",Json(0)),cameraTime);
  frame.camera.focusDistance=animatedScalar(cam.value("focusDistance",Json(5)),cameraTime);
  auto readLight=[&](const Json& l){
