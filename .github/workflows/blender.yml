@@ -1,0 +1,58 @@
+name: Blender application integration
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/blender.yml'
+      - 'scripts/blender_bridge.py'
+      - 'scripts/blender_acceptance.py'
+      - 'scripts/usd_export.py'
+      - 'include/fusion3d/cycles_xml.hpp'
+permissions:
+  contents: read
+jobs:
+  blender:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install usd-core==25.11 Pillow==11.3.0
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan-dev ninja-build libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev libx11-6 libxi6 libxrender1 libxxf86vm1 libxfixes3 libgl1 libxkbcommon0 libsm6 libice6
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFUSION3D_REQUIRE_ASSIMP=ON
+          cmake --build build --target FusionDocumentRender -j 2
+      - name: Cache official Blender runtime
+        id: blender-cache
+        uses: actions/cache@v4
+        with:
+          path: blender-4.5.3-linux-x64
+          key: blender-4.5.3-linux-x64-official-v1
+      - name: Download pinned official Blender release
+        if: steps.blender-cache.outputs.cache-hit != 'true'
+        run: |
+          base=https://download.blender.org/release/Blender4.5
+          curl -fL --retry 3 "$base/blender-4.5.3-linux-x64.tar.xz" -o blender-4.5.3-linux-x64.tar.xz
+          curl -fL --retry 3 "$base/blender-4.5.3.sha256" -o checksums.txt
+          grep 'blender-4.5.3-linux-x64.tar.xz$' checksums.txt | sha256sum -c -
+          tar -xf blender-4.5.3-linux-x64.tar.xz
+      - name: Export native USD and import in actual Blender
+        run: |
+          blender-4.5.3-linux-x64/blender --version
+          python scripts/usd_export.py assets/scenes/cycles-study.json interchange.usda --first 0 --last 11
+          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_bridge.py -- interchange.usda blender-output
+          python scripts/blender_acceptance.py blender-output
+      - name: Reopen editable Blender scene in a fresh process
+        run: |
+          blender-4.5.3-linux-x64/blender -b blender-output/scene.blend --python-exit-code 1 --python-expr "import bpy; assert len([o for o in bpy.context.scene.objects if o.type == 'MESH']) == 2; assert bpy.context.scene.camera is not None"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fusion3d-blender-editable-project
+          path: |
+            interchange.usda
+            blender-output/
+          retention-days: 7
+          if-no-files-found: error

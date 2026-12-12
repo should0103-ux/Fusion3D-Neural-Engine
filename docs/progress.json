@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "cdce959222c040678d4df35b0b8b41e576b0494e",
+  "as_of_commit": "d23e9ae4dc61dac7cbca26304fe39fafa5f729a8",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -109,13 +109,13 @@
       "id": "G18",
       "title": "Direct Blender and licensed Unreal integration",
       "score": 0,
-      "evidence": "Standalone Cycles and USD are foundations counted elsewhere; actual Blender application and Unreal runtime round trips not verified"
+      "evidence": "Official Blender 4.5.3 application USD import/editable blend and actual render workflow implemented; execution pending. Direct Unreal runtime remains unverified."
     },
     {
       "id": "G19",
       "title": "Editable multi-shot audio/video delivery",
       "score": 2,
-      "evidence": "Actual editable native/GLB shot packages, concurrent CPU render, narration/audio and MP4 encode/decode verified; optional new subtitle test pending"
+      "evidence": "Actual editable native/GLB packages, concurrent CPU render, narration, MP4 and Hindi/English subtitle tests verified (48990243178)."
     },
     {
       "id": "G20",
@@ -137,9 +137,8 @@
     48989389901,
     48951616201,
     48954839815,
-    48955098219
-  ],
-  "pending_runs": [
+    48955098219,
     48990243178
-  ]
+  ],
+  "pending_runs": []
 }

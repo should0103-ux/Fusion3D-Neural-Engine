@@ -52,3 +52,6 @@ For UV0 embedded PNG textures, matching Assimp metallic/roughness texture refere
 
 ### Editable subtitles
 Production shots may set a plain-text `caption`, defaulting to narration text when not explicitly supplied. An empty caption suppresses that shot's subtitle. Cues are aligned to cumulative shot boundaries, exported as UTF-8 `captions.srt`, and muxed as a selectable MP4 subtitle track without re-encoding the picture or audio. Final text, frame count and audio duration are checked. This is shot-level timing, not word-level speech alignment or burned-in typography. The production test includes English and Hindi captions.
+
+### Direct Blender application bridge
+With official Blender 4.5.3 installed, export a native scene with scripts/usd_export.py, then run `blender -b --factory-startup --python-exit-code 1 --python scripts/blender_bridge.py -- interchange.usda blender-output`. The bridge imports evaluated mesh/material/camera data, saves an editable .blend and renders first/last frames using Blender Cycles CPU. It adds a documented preview light because current native USD does not preserve native lights. Native rig controls are not reconstructed. A separate official-runtime CI workflow with save/reopen and render acceptance is configured; results pending. Direct Unreal runtime integration remains open.
