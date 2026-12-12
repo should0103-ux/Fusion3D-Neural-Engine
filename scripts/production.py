@@ -11,6 +11,7 @@ import time
 from fusion_render import ROOT, export_project, integer
 from production_audio import narration_clip, concatenate, sample_boundary, RATE
 from production_assets import snapshot
+from character_identity import check_shot
 from world_registry import materialize as materialize_world
 from production_captions import caption_text,write_captions
 sys.path.insert(0,str(ROOT/"editor"))
@@ -34,7 +35,7 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
     output.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="fusion-production-",dir=output.parent) as tmp:
         project=Path(tmp)/"project";project.mkdir()
-        records=[];total=0;concat=[];audio_clips=[];jobs=[]
+        records=[];total=0;concat=[];audio_clips=[];jobs=[];identity_ledger={}
         for i,shot in enumerate(shots):
             if not isinstance(shot,dict):raise ValueError("Invalid shot")
             caption_text(shot)
@@ -79,11 +80,13 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
                 clip=folder/"narration.wav"
                 narration_clip(shot.get("narration",""),clip,sample_boundary(total+frames,fps)-sample_boundary(total,fps),narration_voice,narration_rate)
                 audio_clips.append(clip)
+            identities=check_shot(shot.get("characterIds",{}),scene,folder,identity_ledger,i)
             path=folder/"scene.json";path.write_text(json.dumps(scene,indent=2,allow_nan=False))
             jobs.append((i,path,folder))
             concat.append(f"file 'shot-{i:03d}/render/video.mp4'")
             records.append({"shot":i,"origin":origin,"first_frame":total,"frames":frames,
                             "scene":f"shot-{i:03d}/scene.json","scene_sha256":hash_file(path)})
+            if identities:records[-1]["character_identities"]=identities
             if native is not None:records[-1]["native_source"]=native
             if audio_enabled:
                 records[-1]["audio_sha256"]=hash_file(audio_clips[-1])
@@ -155,7 +158,7 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
         (project/"storyboard.json").write_text(json.dumps(shots,indent=2,allow_nan=False))
         (project/"production-report.json").write_text(json.dumps({"schema":"fusion3d.production.v1","backend":backend,"quality":quality,"fps":fps,
           "shots":records,"render_workers":active_workers,"render_tasks_overlapped":overlap,"render_elapsed_seconds":round(elapsed,3),"total_frames":total,"video":streams[0],"video_sha256":hash_file(final),
-          "editable_scenes_preserved":True,"caption_count":len(cues),"captions_included":bool(cues),"caption_timing":"shot_boundaries","captions_sha256":hash_file(captions) if cues else None,"actual_model_inference_verified":False,"audio_included":audio_enabled,"narration_backend":"espeak-ng" if audio_enabled else None,"narration_sample_count":sample_boundary(total,fps) if audio_enabled else 0},indent=2))
+          "editable_scenes_preserved":True,"character_identity_ledger":identity_ledger,"caption_count":len(cues),"captions_included":bool(cues),"caption_timing":"shot_boundaries","captions_sha256":hash_file(captions) if cues else None,"actual_model_inference_verified":False,"audio_included":audio_enabled,"narration_backend":"espeak-ng" if audio_enabled else None,"narration_sample_count":sample_boundary(total,fps) if audio_enabled else 0},indent=2))
         if output.exists():raise FileExistsError("Output exists")
         project.rename(output)
     return output/"video.mp4"
