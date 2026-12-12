@@ -4,6 +4,7 @@
 #include <functional>
 #include "fusion3d/rig.hpp"
 #include "fusion3d/cloth.hpp"
+#include "fusion3d/hair.hpp"
 namespace fusion3d {
 using Json=nlohmann::json;
 inline float scalar(const Json& value){
@@ -275,6 +276,22 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
   if(kind=="sphere"){
    float r=scalar(obj.at("radius"));if(!(r>0))throw std::invalid_argument("Radius must be positive");
    frame.world.spheres.push_back({animatedVector(obj.at("position"),time),r,material});
+  }else if(kind=="hair"){
+   HairSettings settings;
+   settings.radius=animatedScalar(obj.value("radius",Json(.012)),time);
+   settings.tipRatio=scalar(obj.value("tipRatio",Json(.15)));
+   settings.frequency=scalar(obj.value("frequency",Json(2)));
+   settings.wind=animatedVector(obj.value("wind",Json::array({0,0,0})),time);
+   settings.sides=obj.value("sides",5);
+   std::vector<HairStrand> strands;
+   for(const auto& guide:obj.at("strands")){
+    HairStrand strand;for(const auto& p:guide)strand.push_back(vector3(p));strands.push_back(std::move(strand));
+   }
+   Transform transform;
+   auto p=animatedVector(obj.value("position",Json::array({0,0,0})),time),r=animatedVector(obj.value("rotation",Json::array({0,0,0})),time),s=animatedVector(obj.value("scale",Json::array({1,1,1})),time);
+   transform.position={p.x,p.y,p.z};transform.rotation={r.x,r.y,r.z};transform.scale={s.x,s.y,s.z};
+   material.smooth=true;
+   frame.world.addMesh(hairMesh(strands,settings,time),transform,material);
   }else if(kind=="mesh"){
 
    Transform transform;
