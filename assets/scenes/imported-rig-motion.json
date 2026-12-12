@@ -1,0 +1,38 @@
+{
+  "render": {
+    "width": 240,
+    "height": 180,
+    "fps": 24,
+    "frames": 24,
+    "samples": 8
+  },
+  "camera": {
+    "position": [
+      0,
+      0,
+      -5
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "fov": 45
+  },
+  "objects": [
+    {
+      "type": "mesh",
+      "asset": "skinned-test.gltf",
+      "clip": 0,
+      "loop": false,
+      "material": {
+        "albedo": [
+          0.2,
+          0.6,
+          0.8
+        ],
+        "roughness": 0.35
+      }
+    }
+  ]
+}
