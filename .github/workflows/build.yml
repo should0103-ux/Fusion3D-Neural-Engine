@@ -43,6 +43,7 @@ jobs:
           python3 editor/server_test.py build/FusionDocumentRender
           python3 editor/ai_scene_test.py
           python3 scripts/dialogue_test.py
+          python3 scripts/neural_asset_test.py
           ffmpeg -hide_banner -loglevel error -i build/studio-frames/frame00000.ppm -frames:v 1 fusion-studio.png
       - name: Export imported skeletal clip
         run: |

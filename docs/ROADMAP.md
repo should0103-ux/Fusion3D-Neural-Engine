@@ -17,3 +17,5 @@ Each module requires automated tests and documented limitations. Photorealism an
 - Delivery: benchmark render speed, memory, available hardware, video export and editing workflow on supported devices. Unverified features remain open requirements; no performance or quality guarantee before testing.
 
 Calibrated silhouette visual hull is an initial image-to-mesh milestone; neural reconstruction and real reference evaluation remain open.
+
+Optional local TripoSR adapter is implemented; model weights, real inference and quality benchmarks remain unverified.
