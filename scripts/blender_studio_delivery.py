@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 from production_audio import narration_clip, concatenate, sample_boundary, piper_identity
-from production_captions import write_captions
+from production_captions import write_captions, verify_decoded_captions
 
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -49,7 +49,7 @@ def deliver(studio,script,output,piper=None):
         if cues:
             if probe(result,"s:0")["codec_name"]!="mov_text":raise RuntimeError("Missing captions")
             decoded=subprocess.check_output(["ffmpeg","-v","error","-i",str(result),"-map","0:s:0","-f","srt","-"],timeout=60).decode()
-            if any(c["text"] not in decoded for c in cues):raise RuntimeError("Caption text mismatch")
+            verify_decoded_captions(decoded,cues)
         # Compare decoded video frame hashes, not only duration: no image alteration in mux.
         def framehash(path):
             return subprocess.check_output(["ffmpeg","-v","error","-i",str(path),"-map","0:v:0","-f","framemd5","-"],timeout=120)
