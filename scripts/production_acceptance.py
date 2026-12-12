@@ -208,7 +208,7 @@ def main():
     version=publish(registry,"studio-world",native)
     ref={"name":"studio-world","version":version}
     world_output=output.parent/"world-production"
-    world_shots=[{"frames":4,"worldScene":ref},{"frames":4,"worldScene":ref,
+    world_shots=[{"frames":4,"worldScene":ref,"characterIds":{"hero":"Motion rig"}},{"frames":4,"worldScene":ref,"characterIds":{"hero":"Motion rig"},
                  "cameraOverride":{"position":[3,2,-6],"target":[0,0,0],"fov":40}}]
     # Explicit camera override replaces the stored camera schedule without changing object data.
     folder,manifest=verify(registry,"studio-world",version)
@@ -217,6 +217,8 @@ def main():
     assert r["total_frames"]==8 and all(s["native_source"]["world"]==ref for s in r["shots"])
     a,b=[json.loads((world_output/s["scene"]).read_text()) for s in r["shots"]]
     assert a["objects"]==b["objects"] and a["camera"]!=b["camera"]
+    assert r["character_identity_ledger"]["hero"]["shots"]==[0,1]
+    assert r["shots"][0]["character_identities"]==r["shots"][1]["character_identities"]
     verify(registry,"studio-world",version)
     print("Persistent pinned world reused across shots with exact geometry and rig identity")
 if __name__=="__main__":main()
