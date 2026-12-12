@@ -34,6 +34,16 @@ int main(int argc,char** argv){
  auto middle=std::chrono::steady_clock::now();auto fast=preview.render(many,camera,96,64,4,2,true);
  auto end=std::chrono::steady_clock::now();
  for(size_t i=0;i<brute.size();i++)if(brute[i].r!=fast[i].r||brute[i].g!=fast[i].g||brute[i].b!=fast[i].b)return 13;
+ RayWorld mapped;mapped.light.power={0,0,0};Surface surface;
+ surface.albedo={1,1,1};surface.colorMap=std::make_shared<Texture>(2,1,std::vector<RGB>{{255,0,0},{0,255,0}});
+ Triangle left{{-2,-2,0},{0,-2,0},{0,2,0},surface};left.uv={{{.25f,.5f},{.25f,.5f},{.25f,.5f}}};
+ Triangle right{{0,-2,0},{2,-2,0},{0,2,0},surface};right.uv={{{.75f,.5f},{.75f,.5f},{.75f,.5f}}};
+ mapped.triangles={left,right};
+ auto textured=preview.render(mapped,camera,96,64);
+ auto l=textured[32*96+40],r=textured[32*96+55];
+ if(l.r<60||l.r<2*l.g||r.g<60||r.g<2*r.r)return 14;
+ auto packed=packPreview(mapped,camera,96,64);
+ if(packed[16][2]<=0||packed[16][2]!=packed[26][2])return 15;
  std::cout<<"Compute brute ms: "<<std::chrono::duration<double,std::milli>(middle-begin).count()<<"; BVH ms: "<<std::chrono::duration<double,std::milli>(end-middle).count()<<"\n";
  std::cout<<preview.deviceName()<<" physical GPU type: "<<preview.hardwareGPU()<<"\n";
  return 0;

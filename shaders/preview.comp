@@ -2,27 +2,43 @@
 layout(local_size_x=8,local_size_y=8) in;
 layout(std430,binding=0) readonly buffer Scene { vec4 data[]; };
 layout(std430,binding=1) writeonly buffer Output { uint pixels[]; };
-struct Hit {float t; vec3 n; vec3 albedo; float metallic; float roughness; vec3 emission;};
+struct Hit {float t; vec3 n; vec3 geometric; vec3 albedo; float metallic; float roughness; vec3 emission;};
+vec3 sampleMap(int offset,vec2 uv){
+ vec2 size=data[offset].xy;
+ vec2 p=fract(uv);
+ ivec2 xy=ivec2(min(size-1.0,floor(vec2(p.x,1.0-p.y)*size)));
+ return data[offset+1+xy.y*int(size.x)+xy.x].xyz;
+}
+vec3 srgb(vec3 v){return mix(pow((v+.055)/1.055,vec3(2.4)),v/12.92,lessThanEqual(v,vec3(.04045)));}
 bool intersection(vec3 o,vec3 d,int i,inout Hit hit){
- int k=10+i*5;
+ int k=10+i*10;
  vec4 a=data[k],b=data[k+1],c=data[k+2],m=data[k+3],e=data[k+4];
- float t;vec3 n;
+ float t;vec3 n,shading;vec2 uv;
  if(a.w>0.0){
   vec3 oc=o-a.xyz;float halfB=dot(oc,d),disc=halfB*halfB-dot(oc,oc)+a.w*a.w;
   if(disc<0.0)return false;
   t=-halfB-sqrt(disc);if(t<=.001)t=-halfB+sqrt(disc);
   if(t<=.001||t>=hit.t)return false;
-  n=normalize(o+t*d-a.xyz);
+  n=normalize(o+t*d-a.xyz);shading=n;
+  uv=vec2(.5+atan(n.z,n.x)/6.2831853,.5+asin(clamp(n.y,-1.0,1.0))/3.14159265);
  }else{
   vec3 e1=b.xyz-a.xyz,e2=c.xyz-a.xyz,p=cross(d,e2);
   float det=dot(e1,p);if(abs(det)<1e-8)return false;
   vec3 v=o-a.xyz;float u=dot(v,p)/det;if(u<0.0||u>1.0)return false;
   vec3 q=cross(v,e1);float vv=dot(d,q)/det;if(vv<0.0||u+vv>1.0)return false;
   t=dot(e2,q)/det;if(t<=.001||t>=hit.t)return false;
-  n=normalize(cross(e1,e2));
+  n=normalize(cross(e1,e2));shading=n;
+  vec4 uv01=data[k+5];uv=(1.0-u-vv)*uv01.xy+u*uv01.zw+vv*data[k+6].xy;
+  if(data[k+9].w>0.5){vec3 s=(1.0-u-vv)*data[k+7].xyz+u*data[k+8].xyz+vv*data[k+9].xyz;if(length(s)>1e-6){shading=normalize(s);if(dot(shading,n)<0.0)shading=-shading;}}
  }
- if(dot(n,d)>0.0)n=-n;
- hit=Hit(t,n,m.xyz,m.w,b.w,e.xyz);return true;
+ if(dot(n,d)>0.0){n=-n;shading=-shading;}
+ if(dot(shading,d)>=0.0)shading=n;
+ vec3 albedo=m.xyz;float rough=b.w,metal=m.w;
+ int colorMap=int(data[k+6].z),roughMap=int(data[k+7].w),metalMap=int(data[k+8].w);
+ if(colorMap>0)albedo*=srgb(sampleMap(colorMap,uv));
+ if(roughMap>0)rough*=sampleMap(roughMap,uv).r;
+ if(metalMap>0)metal*=sampleMap(metalMap,uv).r;
+ hit=Hit(t,shading,n,albedo,metal,rough,e.xyz);return true;
 }
 bool intersectsBounds(vec3 o,vec3 d,vec3 lo,vec3 hi,float limit){
  float nearT=.001,farT=limit;
@@ -40,7 +56,7 @@ bool intersectsBounds(vec3 o,vec3 d,vec3 lo,vec3 hi,float limit){
  return true;
 }
 Hit nearest(vec3 o,vec3 d,float limit){
- Hit h=Hit(limit,vec3(0),vec3(0),0,1,vec3(0));
+ Hit h=Hit(limit,vec3(0),vec3(0),vec3(0),0,1,vec3(0));
  int nodes=int(data[9].w),base=int(data[9].z);
  if(nodes==0){for(int i=0;i<int(data[0].z);i++)intersection(o,d,i,h);return h;}
  int index=0,orderBase=base+3*nodes;
@@ -64,8 +80,8 @@ vec3 shade(vec3 o,vec3 d){
  float dist=length(L);vec3 color=h.emission+h.albedo*.12*(1.0-h.metallic*.7);
  if(dist>.005){
   L/=dist;float nl=max(0.0,dot(h.n,L));
-  if(nl>0.0){
-   Hit shadow=nearest(p+h.n*.002,L,dist-.003);
+  if(nl>0.0&&dot(h.geometric,L)>0.0){
+   Hit shadow=nearest(p+h.geometric*.002,L,dist-.003);
    if(shadow.t>=dist-.003){
     vec3 H=L-d;float nh=length(H)>1e-6?max(0.0,dot(h.n,normalize(H))):0.0;
     float spec=pow(nh,mix(100.0,3.0,h.roughness));
@@ -107,7 +123,7 @@ vec3 pathShade(vec3 o,vec3 d,int bounces,inout uint seed){
   vec3 L=lightPosition-p;float dist=length(L);
   if(dist>.005){
    L/=dist;float nl=max(0.0,dot(h.n,L));
-   if(nl>0.0&&nearest(p+h.n*.002,L,dist-.003).t>=dist-.003){
+   if(nl>0.0&&dot(h.geometric,L)>0.0&&nearest(p+h.geometric*.002,L,dist-.003).t>=dist-.003){
     vec3 halfVector=L-d;float nh=length(halfVector)>1e-6?max(0.0,dot(h.n,normalize(halfVector))):0.0;
     vec3 spec=mix(vec3(.04),h.albedo,h.metallic)*pow(nh,mix(100.0,3.0,h.roughness));
     radiance+=throughput*(h.albedo*(1.0-h.metallic)*nl/3.14159265+spec)*data[5].xyz/max(.01,dist*dist);
@@ -120,9 +136,10 @@ vec3 pathShade(vec3 o,vec3 d,int bounces,inout uint seed){
    next=normalize(mix(reflect(d,h.n),next,h.roughness*h.roughness));
    if(dot(next,h.n)<=0.0)next=reflect(d,h.n);
   }
+  if(dot(next,h.geometric)<=0.0)next=hemisphere(h.geometric,seed);
   throughput*=h.albedo;
   if(max(throughput.r,max(throughput.g,throughput.b))<.0001)break;
-  o=p+h.n*.002;d=next;
+  o=p+h.geometric*.002;d=next;
  }
  return radiance;
 }

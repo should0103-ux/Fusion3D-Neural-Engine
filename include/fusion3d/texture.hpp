@@ -9,6 +9,9 @@ public:
  Texture(int w,int h,std::vector<RGB> data):w_(w),h_(h),data_(std::move(data)){
   if(w<1||h<1||w>4096||h>4096||data_.size()!=size_t(w)*h)throw std::invalid_argument("Texture size");
  }
+ int width()const{return w_;}
+ int height()const{return h_;}
+ const std::vector<RGB>& pixels()const{return data_;}
  RGB sample(float u,float v)const{
   if(!std::isfinite(u)||!std::isfinite(v))throw std::invalid_argument("Invalid UV");
   u-=std::floor(u);v-=std::floor(v);

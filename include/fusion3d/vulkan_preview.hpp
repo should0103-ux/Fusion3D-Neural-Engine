@@ -4,6 +4,7 @@
 #include <cstring>
 #include <iostream>
 #include <limits>
+#include <map>
 namespace fusion3d {
 inline void vkCheck(VkResult result,const char* what){if(result!=VK_SUCCESS)throw std::runtime_error(std::string(what)+": "+std::to_string(result));}
 using GpuVec=std::array<float,4>;
@@ -50,9 +51,22 @@ inline std::vector<GpuVec> packPreview(const RayWorld& world,const CinematicCame
  std::vector<GpuVec> data={{float(w),float(h),float(count),std::tan(camera.verticalFov*.00872664626f)},
   gv(u,camera.position.x),gv(f,camera.position.z),gv(r,camera.position.y),
   gv(world.light.position),gv(world.light.power),gv(times(world.environmentHorizon,world.environmentStrength)),gv(times(world.environmentZenith,world.environmentStrength)),{float(samples),float(bounces),world.light.radius,0},{camera.apertureRadius,camera.focusDistance,0,0}};
+ struct MapPatch{size_t index,channel;std::shared_ptr<const Texture> texture;};
+ std::vector<MapPatch> patches;
  auto material=[&](const Surface& m){data.push_back(gv(m.albedo,m.metallic));data.push_back(gv(m.emission));};
- for(const auto& s:world.spheres){data.push_back(gv(s.center,s.radius));data.push_back({0,0,0,s.material.roughness});data.push_back({});material(s.material);}
- for(const auto& t:world.triangles){data.push_back(gv(t.a));data.push_back(gv(t.b,t.material.roughness));data.push_back(gv(t.c));material(t.material);}
+ auto extras=[&](const Surface& m,const Triangle* t){
+  size_t start=data.size();
+  data.push_back(t?GpuVec{t->uv[0][0],t->uv[0][1],t->uv[1][0],t->uv[1][1]}:GpuVec{});
+  data.push_back(t?GpuVec{t->uv[2][0],t->uv[2][1],0,0}:GpuVec{});
+  data.push_back(t?gv(t->normals[0]):GpuVec{});
+  data.push_back(t?gv(t->normals[1]):GpuVec{});
+  data.push_back(t?gv(t->normals[2],t->smooth?1.f:0.f):GpuVec{});
+  if(m.colorMap)patches.push_back({start+1,2,m.colorMap});
+  if(m.roughnessMap)patches.push_back({start+2,3,m.roughnessMap});
+  if(m.metallicMap)patches.push_back({start+3,3,m.metallicMap});
+ };
+ for(const auto& s:world.spheres){data.push_back(gv(s.center,s.radius));data.push_back({0,0,0,s.material.roughness});data.push_back({});material(s.material);extras(s.material,nullptr);}
+ for(const auto& t:world.triangles){data.push_back(gv(t.a));data.push_back(gv(t.b,t.material.roughness));data.push_back(gv(t.c));material(t.material);extras(t.material,&t);}
  if(useBVH&&count){
   ComputeBVH tree(world);data[9][2]=float(data.size());data[9][3]=float(tree.nodes.size());
   for(const auto& n:tree.nodes){
@@ -61,6 +75,22 @@ inline std::vector<GpuVec> packPreview(const RayWorld& world,const CinematicCame
    data.push_back({float(n.start),0,0,0});
   }
   for(size_t i:tree.order)data.push_back({float(i),0,0,0});
+ }
+ std::map<const Texture*,size_t> offsets;
+ size_t texels=0;
+ for(const auto& patch:patches){
+  auto* texture=patch.texture.get();
+  auto it=offsets.find(texture);
+  if(it==offsets.end()){
+   size_t count=texture->pixels().size();
+   if(count>2000000-texels)throw std::invalid_argument("Compute texture budget exceeded");
+   texels+=count;size_t offset=data.size();
+   offsets.emplace(texture,offset);
+   data.push_back({float(texture->width()),float(texture->height()),0,0});
+   for(auto c:texture->pixels())data.push_back({c.r/255.f,c.g/255.f,c.b/255.f,0});
+   it=offsets.find(texture);
+  }
+  data[patch.index][patch.channel]=float(it->second);
  }
  return data;
 }
