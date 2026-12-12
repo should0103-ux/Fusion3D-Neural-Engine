@@ -35,3 +35,5 @@ Vulkan stochastic multi-sample and multi-bounce rendering foundation implemented
 CPU-built stackless Vulkan BVH traversal implemented with brute-force comparison; GPU-side builds/refit and physical hardware benchmarks remain pending.
 
 Vulkan multi-light shading and ideal dielectric transmission implemented; advanced material transport, production character quality and physical GPU benchmarks remain pending.
+
+CI now runs independent Python/editor checks in a separate parallel job, and Release C++ regression tests explicitly enable assertions. The integrated three-shot synthetic scene combines two rigs, attached hair, glass, camera cuts and lighting in both native backends, with isolated CPU frame equality checks. This is a functional integration benchmark, not a human realism benchmark. Pretrained inference and physical GPU validation remain blocking acceptance gates.

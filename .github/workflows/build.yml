@@ -41,17 +41,7 @@ jobs:
         run: ffmpeg -hide_banner -loglevel error -i build/ray-texture.ppm -frames:v 1 fusion-ray-texture.png
       - name: Verify editor and export studio still
         run: |
-          node --check editor/editor.mjs
-          node editor/scene.test.mjs
           python3 editor/server_test.py build/FusionDocumentRender
-          python3 editor/ai_scene_test.py
-          python3 scripts/dialogue_test.py
-          python3 scripts/neural_asset_test.py
-          /usr/bin/python3 scripts/reference_analysis_test.py
-          /usr/bin/python3 scripts/camera_recovery_test.py
-          /usr/bin/python3 scripts/sparse_sfm_test.py
-          /usr/bin/python3 scripts/stereo_surface_test.py
-          python3 scripts/reference_timing_test.py
           ffmpeg -hide_banner -loglevel error -i build/studio-frames/frame00000.ppm -frames:v 1 fusion-studio.png
       - name: Export imported skeletal clip
         run: |
@@ -139,6 +129,11 @@ jobs:
           build/FusionComputePreview assets/scenes/compute-glass.json build/preview.comp.spv build/compute-glass-frames
           ffmpeg -hide_banner -loglevel error -framerate 24 -i build/compute-glass-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-compute-glass.mp4
           ffmpeg -v error -i fusion-compute-glass.mp4 -f null -
+      - name: Verify integrated multi-shot scene
+        run: |
+          python3 scripts/cinematic_acceptance.py build/FusionDocumentRender build/FusionComputePreview build/preview.comp.spv assets/scenes/integrated-cinematic.json build/integrated-cinematic
+          cp build/integrated-cinematic/cpu.mp4 fusion-integrated-cpu.mp4
+          cp build/integrated-cinematic/compute.mp4 fusion-integrated-compute.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -177,5 +172,25 @@ jobs:
             fusion-compute-path.mp4
             fusion-compute-imported-rig.mp4
             fusion-compute-glass.mp4
+            fusion-integrated-cpu.mp4
+            fusion-integrated-compute.mp4
           retention-days: 7
           if-no-files-found: error
+
+  independent-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y python3-opencv
+      - name: Test Python tools and editor core independently
+        run: |
+          node --check editor/editor.mjs
+          node editor/scene.test.mjs
+          python3 editor/ai_scene_test.py
+          python3 scripts/dialogue_test.py
+          python3 scripts/neural_asset_test.py
+          /usr/bin/python3 scripts/reference_analysis_test.py
+          /usr/bin/python3 scripts/camera_recovery_test.py
+          /usr/bin/python3 scripts/sparse_sfm_test.py
+          /usr/bin/python3 scripts/stereo_surface_test.py
+          python3 scripts/reference_timing_test.py
