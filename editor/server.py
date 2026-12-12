@@ -43,20 +43,31 @@ def validate_scene(doc):
         raise ValueError("Maximum 8 additional lights")
     triangles = 0
     for obj in objects:
-        if not isinstance(obj, dict) or obj.get("type") not in ("sphere", "quad", "mesh"):
+        if not isinstance(obj, dict) or obj.get("type") not in ("sphere", "quad", "mesh", "hair"):
             raise ValueError("Unknown object type")
         if "asset" in obj or "clip" in obj:
             raise ValueError("Bridge accepts inline geometry only; use native CLI for file assets")
         mat = obj.get("material", {})
         if not isinstance(mat, dict) or any(k in mat for k in ("colorMap", "normalMap", "roughnessMap", "metallicMap")):
             raise ValueError("External texture files require native CLI")
+        if obj["type"] == "hair":
+            strands, sides = obj.get("strands"), obj.get("sides", 5)
+            if not isinstance(strands, list) or not 1 <= len(strands) <= 2000 or type(sides) is not int or not 3 <= sides <= 12:
+                raise ValueError("Invalid hair guides")
+            for strand in strands:
+                if not isinstance(strand, list) or not 2 <= len(strand) <= 128:
+                    raise ValueError("Invalid hair strand")
+                for point in strand:
+                    if not isinstance(point, list) or len(point) != 3 or any(type(v) not in (int, float) or not math.isfinite(v) or abs(v) > 1000 for v in point):
+                        raise ValueError("Invalid hair point")
+                triangles += 2 * sides * (len(strand) - 1)
         if obj["type"] == "mesh":
             v, f = obj.get("vertices"), obj.get("faces")
             if not isinstance(v, list) or not isinstance(f, list) or len(v) > 20000:
                 raise ValueError("Invalid inline mesh")
             triangles += len(f)
-            if triangles > 20000:
-                raise ValueError("Maximum 20,000 triangles")
+        if triangles > 20000:
+            raise ValueError("Maximum 20,000 preview triangles")
     return r
 
 def render_mp4(doc, renderer, ffmpeg="ffmpeg"):
