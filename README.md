@@ -49,3 +49,6 @@ The engine workflow now has independent native engine, production, selected-refi
 
 ### Embedded GLB packed PBR and normal maps
 For UV0 embedded PNG textures, matching Assimp metallic/roughness texture references now feed the native scalar maps from the glTF green roughness and blue metallic channels, while normal images remain RGB data. Imported normal scale is bounded to the native 0–4 range; explicit authored map and strength fields override imported values. Decoded channels are cached by asset/name/channel. Static and animated sidecar RGB tests are configured. Other glTF textures, non-PNG formats, non-UV0 maps, texture transforms/samplers and full visual parity remain open. The regression uses synthetic channel-test pixels, not a realistic material benchmark.
+
+### Editable subtitles
+Production shots may set a plain-text `caption`, defaulting to narration text when not explicitly supplied. An empty caption suppresses that shot's subtitle. Cues are aligned to cumulative shot boundaries, exported as UTF-8 `captions.srt`, and muxed as a selectable MP4 subtitle track without re-encoding the picture or audio. Final text, frame count and audio duration are checked. This is shot-level timing, not word-level speech alignment or burned-in typography. The production test includes English and Hindi captions.

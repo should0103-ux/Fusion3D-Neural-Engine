@@ -11,6 +11,7 @@ import time
 from fusion_render import ROOT, export_project, integer
 from production_audio import narration_clip, concatenate, sample_boundary, RATE
 from production_assets import snapshot
+from production_captions import caption_text,write_captions
 sys.path.insert(0,str(ROOT/"editor"))
 from ai_scene import compile_plan, generate_scene
 
@@ -35,6 +36,7 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
         records=[];total=0;concat=[];audio_clips=[];jobs=[]
         for i,shot in enumerate(shots):
             if not isinstance(shot,dict):raise ValueError("Invalid shot")
+            caption_text(shot)
             frames=integer(shot,"frames",1,240)
             if total+frames>2400:raise ValueError("Storyboard exceeds frame budget")
             if sum(k in shot for k in ("plan","prompt","nativeScene"))!=1:raise ValueError("Use exactly one plan, prompt or nativeScene")
@@ -121,6 +123,21 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
             silent.unlink()
             audio=json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","a:0","-show_entries","stream=codec_name,duration,sample_rate","-of","json",str(final)]))["streams"]
             if len(audio)!=1 or audio[0]["codec_name"]!="aac" or abs(float(audio[0]["duration"])-total/fps)>.05:raise RuntimeError("Narration stream duration mismatch")
+        captions=project/"captions.srt"
+        cues=write_captions(shots,records,fps,captions)
+        if cues:
+            uncaptioned=project/"uncaptioned.mp4";final.rename(uncaptioned)
+            subprocess.run(["ffmpeg","-nostdin","-v","error","-i",str(uncaptioned),"-i",str(captions),
+                "-map","0:v:0","-map","0:a:0?","-map","1:s:0","-c:v","copy","-c:a","copy","-c:s","mov_text",
+                "-metadata:s:s:0","title=Captions","-disposition:s:0","default","-movflags","+faststart",str(final)],check=True,timeout=300)
+            uncaptioned.unlink()
+            subs=json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","s:0","-show_entries","stream=codec_name","-of","json",str(final)]))["streams"]
+            if len(subs)!=1 or subs[0]["codec_name"]!="mov_text":raise RuntimeError("Missing subtitle track")
+            decoded=subprocess.check_output(["ffmpeg","-v","error","-i",str(final),"-map","0:s:0","-f","srt","-"]).decode("utf-8")
+            if any(c["text"] not in decoded for c in cues):raise RuntimeError("Subtitle text changed")
+        if audio_enabled:
+            audio_after=json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","a:0","-show_entries","stream=codec_name,duration","-of","json",str(final)]))["streams"]
+            if len(audio_after)!=1 or audio_after[0]["codec_name"]!="aac" or abs(float(audio_after[0]["duration"])-total/fps)>.05:raise RuntimeError("Final audio stream mismatch")
         subprocess.run(["ffmpeg","-v","error","-i",str(final),"-f","null","-"],check=True,timeout=300)
         streams=json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=nb_frames,width,height,codec_name","-of","json",str(final)]))["streams"]
         expected=json.loads((project/"shot-000/render/report.json").read_text())["video"]
@@ -128,7 +145,7 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
         (project/"storyboard.json").write_text(json.dumps(shots,indent=2,allow_nan=False))
         (project/"production-report.json").write_text(json.dumps({"schema":"fusion3d.production.v1","backend":backend,"quality":quality,"fps":fps,
           "shots":records,"render_workers":active_workers,"render_tasks_overlapped":overlap,"render_elapsed_seconds":round(elapsed,3),"total_frames":total,"video":streams[0],"video_sha256":hash_file(final),
-          "editable_scenes_preserved":True,"actual_model_inference_verified":False,"audio_included":audio_enabled,"narration_backend":"espeak-ng" if audio_enabled else None,"narration_sample_count":sample_boundary(total,fps) if audio_enabled else 0},indent=2))
+          "editable_scenes_preserved":True,"caption_count":len(cues),"captions_included":bool(cues),"caption_timing":"shot_boundaries","captions_sha256":hash_file(captions) if cues else None,"actual_model_inference_verified":False,"audio_included":audio_enabled,"narration_backend":"espeak-ng" if audio_enabled else None,"narration_sample_count":sample_boundary(total,fps) if audio_enabled else 0},indent=2))
         if output.exists():raise FileExistsError("Output exists")
         project.rename(output)
     return output/"video.mp4"
