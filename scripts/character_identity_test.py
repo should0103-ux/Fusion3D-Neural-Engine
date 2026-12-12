@@ -26,3 +26,22 @@ with tempfile.TemporaryDirectory() as t:
     reject(lambda:check_shot({"hero":"Hero"},moved,root,ledger,2))
     reject(lambda:check_shot({"hero":"Missing"},scene,root,ledger,2))
 print("Cross-shot character identity geometry, texture and bind-pose contracts verified")
+
+with tempfile.TemporaryDirectory() as t:
+    root=Path(t)
+    body={"name":"Body","type":"mesh","vertices":[[0,0,0],[1,0,0],[0,1,0]],"faces":[[0,1,2]],"material":{"albedo":[.2,.3,.4]}}
+    hair={"name":"Hair","type":"hair","strands":[[[0,0,0],[0,1,0]]]}
+    scene={"objects":[body,hair]}
+    group={"hero":{"body":"Body","hair":"Hair"}}
+    ledger={};first=check_shot(group,scene,root,ledger,0)
+    moved=copy.deepcopy(scene);moved["objects"][0]["position"]=[1,0,0];moved["objects"].reverse()
+    assert first==check_shot(group,moved,root,ledger,1)
+    assert set(ledger["hero"]["members"])=={"body","hair"}
+    saved=copy.deepcopy(ledger)
+    reject(lambda:check_shot({"other":"Body","hero":{"body":"Body","hair":"Hair"}},scene,root,ledger,2))
+    assert ledger==saved
+    bad=copy.deepcopy(scene);bad["objects"][1]["strands"][0][1]=[0,2,0]
+    reject(lambda:check_shot(group,bad,root,ledger,2))
+    reject(lambda:check_shot({"hero":{"body":"Body"}},scene,root,ledger,2))
+    assert ledger==saved
+print("Multi-object character roles and atomic identity rejection verified")
