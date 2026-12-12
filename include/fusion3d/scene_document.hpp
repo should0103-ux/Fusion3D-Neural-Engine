@@ -113,6 +113,17 @@ inline Mesh documentDeform(const Mesh& base,const Json& obj,float time){
    }
    weights.push_back(w);
   }
+  if(rig.contains("ik")){
+   for(const auto& constraint:rig.at("ik")){
+    int tip=constraint.at("tip").get<int>(),root=constraint.at("root").get<int>();
+    if(tip<0||root<0)throw std::invalid_argument("Invalid IK joint");
+    auto target=glmVector(animatedVector(constraint.at("target"),time));
+    float strength=animatedScalar(constraint.value("strength",Json(1)),time);
+    if(strength<0||strength>1)throw std::invalid_argument("Invalid IK strength");
+    auto solved=joints;solveIK(solved,size_t(tip),size_t(root),target,constraint.value("iterations",24));
+    for(size_t j=0;j<joints.size();j++)joints[j].rotation=glm::normalize(glm::slerp(joints[j].rotation,solved[j].rotation,strength));
+   }
+  }
   mesh=skinMesh(mesh,weights,jointMatrices(joints));
  }
  return mesh;
