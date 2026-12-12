@@ -18,6 +18,7 @@ on:
       - 'scripts/production_audio.py'
       - 'scripts/production_captions.py'
       - 'scripts/usd_export.py'
+      - 'scripts/usd_texture_acceptance.py'
       - 'include/fusion3d/cycles_xml.hpp'
 permissions:
   contents: read
@@ -65,6 +66,15 @@ jobs:
       - name: Reopen editable Blender scene in a fresh process
         run: |
           blender-4.5.3-linux-x64/blender -b blender-output/scene.blend --python-exit-code 1 --python-expr "import bpy; assert len([o for o in bpy.context.scene.objects if o.type == 'MESH']) == 2; assert bpy.context.scene.camera is not None"
+      - name: Verify persistent base texture and UV transfer in actual Blender
+        run: |
+          python scripts/usd_texture_acceptance.py usd-texture-fixture
+          python scripts/usd_export.py usd-texture-fixture/scene.json textured.usda --include-base-textures --include-lights
+          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_bridge.py -- textured.usda blender-textured --require-base-texture --light-intensity-scale 12
+          python scripts/usd_texture_acceptance.py usd-texture-fixture --verify textured.usda blender-textured
+          mv textured.usda.textures textured-sidecars-moved
+          blender-4.5.3-linux-x64/blender -b blender-textured/scene.blend --python-exit-code 1 --python-expr "import bpy; assert any(i.packed_file and i.size[0]==32 for i in bpy.data.images)"
+          mv textured-sidecars-moved textured.usda.textures
       - name: Verify editable native skeleton transfer and evaluated skin parity
         run: |
           build/FusionDocumentRender --cycles-xml assets/scenes/native-rig-transfer.json native-rig-xml 0 8
@@ -108,6 +118,9 @@ jobs:
             blender-output/
             interchange-lit.usda
             blender-lit/
+            textured.usda
+            textured.usda.textures/
+            blender-textured/
             native-rig-transfer/
             native-rotated-transfer/
             native-auto-transfer/
