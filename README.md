@@ -67,3 +67,6 @@ Select an object, material or active-camera track, then jump to, retime, delete 
 
 ### Optional native point-light USD interchange
 Add `--include-lights` to `scripts/usd_export.py` and `--require-lights` to `scripts/blender_bridge.py` to export evaluated native point light samples and require actual imported editable lights, without adding the preview lamp. The original preview fallback remains available for older files. Intensity mapping is approximate; world lighting, radiometric parity and animated light import fidelity are not claimed. Actual Blender lighting acceptance is configured, pending.
+
+### Camera cut inspector and lighting calibration
+Camera cuts can be inserted without overlap, removed, or split at the playhead for static cameras; animated splitting explicitly rejects. Edits are undoable. New regression is pending. Blender light import supports an explicit `--light-intensity-scale` and `--verify-light-contribution` comparison. The initial native lighting test failed image contrast despite successful import/render; a calibrated retry is pending. The scale is not a measured radiometric conversion.
