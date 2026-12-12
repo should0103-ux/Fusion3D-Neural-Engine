@@ -12,4 +12,12 @@ class RenderSettingsTest(unittest.TestCase):
     def test_invalid(self):
         doc={"render":{"width":101,"height":200,"fps":24,"frames":1,"samples":4}}
         with self.assertRaises(ValueError):settings(doc,"cpu","source")
+    def test_cycles_limits(self):
+        doc={"render":{"width":192,"height":128,"fps":24,"frames":12,"samples":8}}
+        self.assertEqual(settings(doc,"cycles","source")["width"],192)
+        doc["render"]["frames"]=241
+        with self.assertRaises(ValueError):settings(doc,"cycles","source")
+        doc["render"].update(frames=12,shutter=.5,temporalSteps=2)
+        with self.assertRaises(ValueError):settings(doc,"cycles","source")
+        with self.assertRaises(ValueError):settings(doc,"invalid","source")
 if __name__=="__main__":unittest.main()

@@ -16,3 +16,6 @@ Read docs/PROJECT_STATE.md and docs/ROADMAP.md before modifying the engine. Use 
 
 ## Neural image-to-video (optional)
 Install the model dependencies from .github/workflows/neural-depth.yml. Run python3 scripts/image_to_video.py input.png output --backend cpu . This is a relative-depth surface and editable camera animation pipeline, not full image-to-3D generation. See docs/NEURAL_DEPTH.md.
+
+## Unified three-backend export
+CPU is the default, `--backend vulkan` selects compute, and `--backend cycles --cycles /path/to/cycles` selects a separately installed standalone Cycles executable. Example: `python3 scripts/fusion_render.py assets/scenes/cycles-study.json output-cycles --backend cycles --cycles /path/to/cycles`. All use the same editable native scene, verified output dimensions and frame count, FFmpeg video encoding and source hash. Cycles also retains XML and texture sidecars in cycles-scene/. The Cycles bridge currently rejects temporal motion blur and unsupported materials rather than silently disabling features. The quick preset is optional; source quality is the default. Unified Cycles integration CI is pending.

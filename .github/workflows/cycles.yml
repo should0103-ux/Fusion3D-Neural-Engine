@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/cycles.yml'
       - 'scripts/cycles_render.py'
+      - 'scripts/fusion_render.py'
       - 'scripts/cycles_acceptance.py'
       - 'scripts/cycles_texture_acceptance.py'
       - 'include/fusion3d/cycles_xml.hpp'
@@ -50,12 +51,15 @@ jobs:
           /usr/bin/python3 scripts/cycles_acceptance.py cycles-output
           ffmpeg -v error -framerate 24 -i cycles-output/frame%05d.png -c:v libx264 -pix_fmt yuv420p cycles-output/video.mp4
           ffmpeg -v error -i cycles-output/video.mp4 -f null -
+          python3 scripts/fusion_render.py assets/scenes/cycles-study.json unified-cycles --backend cycles --cycles cycles-install/cycles --quality source
+          python3 -c 'import json; r=json.load(open("unified-cycles/report.json")); assert r["backend"]=="cycles" and int(r["video"]["nb_frames"])==12'
           /usr/bin/python3 scripts/cycles_texture_acceptance.py build/FusionDocumentRender cycles-texture --cycles cycles-install/cycles
       - uses: actions/upload-artifact@v4
         with:
           name: standalone-cycles-native-animation
           path: |
             cycles-output/
+            unified-cycles/
             cycles-texture/render/
             cycles-texture/normal-render/
             cycles-texture/neutral-render/
