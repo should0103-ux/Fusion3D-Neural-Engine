@@ -18,6 +18,7 @@ jobs:
         run: |
           build/FusionDocumentRender --cycles-xml assets/scenes/cycles-study.json build/cycles-xml 0 11
           python3 scripts/cycles_xml_check.py build/cycles-xml
+          /usr/bin/python3 scripts/cycles_texture_acceptance.py build/FusionDocumentRender build/cycles-texture
       - name: Record accelerator benchmark
         run: |
           set -o pipefail

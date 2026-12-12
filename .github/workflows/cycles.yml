@@ -6,6 +6,7 @@ on:
       - '.github/workflows/cycles.yml'
       - 'scripts/cycles_render.py'
       - 'scripts/cycles_acceptance.py'
+      - 'scripts/cycles_texture_acceptance.py'
       - 'include/fusion3d/cycles_xml.hpp'
 permissions:
   contents: read
@@ -49,9 +50,12 @@ jobs:
           /usr/bin/python3 scripts/cycles_acceptance.py cycles-output
           ffmpeg -v error -framerate 24 -i cycles-output/frame%05d.png -c:v libx264 -pix_fmt yuv420p cycles-output/video.mp4
           ffmpeg -v error -i cycles-output/video.mp4 -f null -
+          /usr/bin/python3 scripts/cycles_texture_acceptance.py build/FusionDocumentRender cycles-texture --cycles cycles-install/cycles
       - uses: actions/upload-artifact@v4
         with:
           name: standalone-cycles-native-animation
-          path: cycles-output/
+          path: |
+            cycles-output/
+            cycles-texture/render/
           if-no-files-found: error
           retention-days: 7

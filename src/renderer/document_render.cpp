@@ -82,6 +82,18 @@ int main(int argc,char** argv){
   };
 #endif
   std::filesystem::path dir=argv[2];std::filesystem::create_directories(dir);
+  std::map<const Texture*,std::string> exportedTextures;
+  CyclesTextureWriter writeTexture=[&](const std::shared_ptr<const Texture>& texture){
+   if(auto i=exportedTextures.find(texture.get());i!=exportedTextures.end())return i->second;
+   auto name="texture-"+std::to_string(exportedTextures.size())+".png";
+   png_image image{};image.version=PNG_IMAGE_VERSION;image.width=texture->width();image.height=texture->height();image.format=PNG_FORMAT_RGB;
+   std::vector<unsigned char> bytes;bytes.reserve(texture->pixels().size()*3);
+   for(auto pixel:texture->pixels()){bytes.push_back(pixel.r);bytes.push_back(pixel.g);bytes.push_back(pixel.b);}
+   if(!png_image_write_to_file(&image,(dir/name).string().c_str(),0,bytes.data(),0,nullptr)){
+    std::string message=image.message;png_image_free(&image);throw std::runtime_error("Cycles texture export failed: "+message);
+   }
+   png_image_free(&image);exportedTextures.emplace(texture.get(),name);return name;
+  };
   for(int i=first;i<=last;i++){
    if(mask){
     char name[32];std::snprintf(name,sizeof name,"mask%05d.png",i);
@@ -98,7 +110,7 @@ int main(int argc,char** argv){
    if(cycles){
     char name[32];std::snprintf(name,sizeof name,"frame%05d.xml",i);
     if(shutter>0&&temporal>1)throw std::invalid_argument("Cycles bridge: temporal motion blur not supported yet");
-    std::ofstream out(dir/name);writeCyclesXML(out,documentFrame(doc,float(i)/fps*speed,resolve,textures,animated),w,h);continue;
+    std::ofstream out(dir/name);writeCyclesXML(out,documentFrame(doc,float(i)/fps*speed,resolve,textures,animated),w,h,writeTexture);continue;
    }
    auto pixels=renderTemporal(shutterTimes(doc,i,fps,speed,shutter,temporal),w,h,samples,[&](float t){return documentFrame(doc,t,resolve,textures,animated);},0,denoise,useOIDN);
    char name[32];std::snprintf(name,sizeof name,"frame%05d.ppm",i);saveRayImage((dir/name).string(),w,h,pixels);

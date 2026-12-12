@@ -19,6 +19,7 @@ def read_frame(path):
     camera=root.find("transform/camera")
     matrix=floats(root.find("transform").get("matrix"),16)
     groups={}
+    if root.findall("shader/image_texture"):raise ValueError("USD texture transfer not supported yet")
     shaders={s.get("name"):s.find("principled_bsdf").attrib for s in root.findall("shader")}
     for item in root.findall("state"):
         name=item.get("shader");mesh=item.find("mesh")
