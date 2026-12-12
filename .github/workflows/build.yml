@@ -45,6 +45,12 @@ jobs:
         run: |
           ffmpeg -hide_banner -loglevel error -framerate 24 -i build/imported-rig-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-imported-rig.mp4
           ffmpeg -v error -i fusion-imported-rig.mp4 -f null -
+      - name: Verify cinematic motion and exact frame rerender
+        run: |
+          cmp build/cinematic-frames/frame00017.ppm build/exact-frame/frame00017.ppm
+          test "$(find build/exact-frame -name 'frame*.ppm' | wc -l)" -eq 1
+          ffmpeg -hide_banner -loglevel error -framerate 24 -i build/cinematic-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-cinematic-motion.mp4
+          ffmpeg -v error -i fusion-cinematic-motion.mp4 -f null -
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -59,5 +65,6 @@ jobs:
             fusion-ray-texture.png
             fusion-studio.png
             fusion-imported-rig.mp4
+            fusion-cinematic-motion.mp4
           retention-days: 7
           if-no-files-found: error
