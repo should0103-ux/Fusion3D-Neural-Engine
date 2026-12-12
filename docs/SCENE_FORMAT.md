@@ -24,3 +24,6 @@ A mesh with asset and clip (zero-based index) uses the cached Assimp animation a
 
 ## Local native render bridge
 After building, run python3 editor/server.py --renderer build/FusionDocumentRender and open http://127.0.0.1:8000 on the same host. The quick MP4 button uses a bounded copy of the current scene, renders it with the native CPU engine, encodes it with FFmpeg and plays the result. Saved project settings are not reduced. The bridge is loopback-only, checks origin and a session token, limits scene size and render workload, and accepts inline geometry without external asset files or textures. Full asset and resolution support remains in the native CLI. Do not expose this development bridge as a public service. Remote phone access is not deployed.
+
+## Shot sequence and easing
+Optional shots is an ordered non-overlapping array of {start,end,camera} entries in scene seconds, end exclusive. Each camera is a complete camera object and its keyframes use local shot time. Outside shots the default camera is active. A scalar/vector key may specify interpolation: linear (default), smooth (smoothstep), or step (hold until the next key). The browser previews imported shots and edits the active camera; shot creation currently requires JSON editing.
