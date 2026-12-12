@@ -8,11 +8,44 @@ namespace fusion3d {
 inline void vkCheck(VkResult result,const char* what){if(result!=VK_SUCCESS)throw std::runtime_error(std::string(what)+": "+std::to_string(result));}
 using GpuVec=std::array<float,4>;
 inline GpuVec gv(V3 p,float w=0){return {p.x,p.y,p.z,w};}
-inline std::vector<GpuVec> packPreview(const RayWorld& world,const CinematicCamera& camera,int w,int h,int samples=1,int bounces=0){
+// Preorder, stackless traversal. A miss jumps to the first node after its subtree.
+struct ComputeBounds {
+ V3 lo{1e30f,1e30f,1e30f},hi{-1e30f,-1e30f,-1e30f};
+ void add(V3 p){
+  if(!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(p.z)||std::max({std::abs(p.x),std::abs(p.y),std::abs(p.z)})>1e6f)throw std::invalid_argument("Invalid compute geometry");
+  lo={std::min(lo.x,p.x),std::min(lo.y,p.y),std::min(lo.z,p.z)};
+  hi={std::max(hi.x,p.x),std::max(hi.y,p.y),std::max(hi.z,p.z)};
+ }
+};
+struct ComputeNode {ComputeBounds bounds;size_t escape=0,start=0,count=0;};
+struct ComputeBVH {
+ std::vector<ComputeBounds> bounds;std::vector<size_t> order;std::vector<ComputeNode> nodes;
+ size_t build(size_t first,size_t end){
+  size_t index=nodes.size();ComputeNode node;
+  for(size_t i=first;i<end;i++){auto& b=bounds[order[i]];node.bounds.add(b.lo);node.bounds.add(b.hi);}
+  nodes.push_back(node);
+  if(end-first<=4){nodes[index].start=first;nodes[index].count=end-first;}
+  else{
+   auto extent=sub(node.bounds.hi,node.bounds.lo);int axis=extent.x>=extent.y?(extent.x>=extent.z?0:2):(extent.y>=extent.z?1:2);
+   auto coordinate=[&](size_t i){auto b=bounds[i];auto c=plus(b.lo,b.hi);return axis==0?c.x:axis==1?c.y:c.z;};
+   size_t middle=first+(end-first)/2;
+   std::nth_element(order.begin()+first,order.begin()+middle,order.begin()+end,[&](size_t a,size_t b){auto x=coordinate(a),y=coordinate(b);return x==y?a<b:x<y;});
+   build(first,middle);build(middle,end);
+  }
+  nodes[index].escape=nodes.size();return index;
+ }
+ explicit ComputeBVH(const RayWorld& world){
+  for(const auto& s:world.spheres){if(!std::isfinite(s.radius)||s.radius<=0)throw std::invalid_argument("Invalid compute sphere");ComputeBounds b;V3 r{s.radius,s.radius,s.radius};b.add(sub(s.center,r));b.add(plus(s.center,r));bounds.push_back(b);}
+  for(const auto& t:world.triangles){ComputeBounds b;b.add(t.a);b.add(t.b);b.add(t.c);bounds.push_back(b);}
+  order.resize(bounds.size());std::iota(order.begin(),order.end(),0);
+  if(!order.empty())build(0,order.size());
+ }
+};
+inline std::vector<GpuVec> packPreview(const RayWorld& world,const CinematicCamera& camera,int w,int h,int samples=1,int bounces=0,bool useBVH=true){
  if(samples<1||samples>64||bounces<0||bounces>5||!std::isfinite(camera.apertureRadius)||camera.apertureRadius<0||!std::isfinite(camera.focusDistance)||camera.focusDistance<=0)throw std::invalid_argument("Compute sampling settings");
  if(w<1||h<1||w>4096||h>4096||!std::isfinite(camera.verticalFov)||camera.verticalFov<=1||camera.verticalFov>=179)throw std::invalid_argument("Preview settings");
  size_t count=world.spheres.size()+world.triangles.size();
- if(count>4096||uint64_t(w)*h*std::max(size_t(1),count)*samples*(bounces+1)>200000000ULL)throw std::invalid_argument("Compute preview workload exceeds limit");
+ if(count>(useBVH?100000:4096)||uint64_t(w)*h*(useBVH?std::min(size_t(128),std::max(size_t(1),count)):std::max(size_t(1),count))*samples*(bounces+1)>200000000ULL)throw std::invalid_argument("Compute preview workload exceeds limit");
  auto f=unit(sub(camera.target,camera.position)),r=unit(cross(camera.up,f)),u=cross(f,r);
  std::vector<GpuVec> data={{float(w),float(h),float(count),std::tan(camera.verticalFov*.00872664626f)},
   gv(u,camera.position.x),gv(f,camera.position.z),gv(r,camera.position.y),
@@ -20,6 +53,15 @@ inline std::vector<GpuVec> packPreview(const RayWorld& world,const CinematicCame
  auto material=[&](const Surface& m){data.push_back(gv(m.albedo,m.metallic));data.push_back(gv(m.emission));};
  for(const auto& s:world.spheres){data.push_back(gv(s.center,s.radius));data.push_back({0,0,0,s.material.roughness});data.push_back({});material(s.material);}
  for(const auto& t:world.triangles){data.push_back(gv(t.a));data.push_back(gv(t.b,t.material.roughness));data.push_back(gv(t.c));material(t.material);}
+ if(useBVH&&count){
+  ComputeBVH tree(world);data[9][2]=float(data.size());data[9][3]=float(tree.nodes.size());
+  for(const auto& n:tree.nodes){
+   data.push_back(gv(n.bounds.lo,float(n.escape)));
+   data.push_back(gv(n.bounds.hi,float(n.count)));
+   data.push_back({float(n.start),0,0,0});
+  }
+  for(size_t i:tree.order)data.push_back({float(i),0,0,0});
+ }
  return data;
 }
 class VulkanPreview {
@@ -96,7 +138,7 @@ public:
  std::string deviceName()const{return properties.deviceName;}
  bool hardwareGPU()const{return properties.deviceType==VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU||properties.deviceType==VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;}
  std::vector<RGB> render(const RayWorld& world,const CinematicCamera& camera,int w,int h,int samples=1,int bounces=0){
-  auto data=packPreview(world,camera,w,h,samples,bounces);Buffer input(device),output(device);
+  auto data=packPreview(world,camera,w,h,samples,bounces,useBVH);Buffer input(device),output(device);
   VkDeviceSize inputBytes=data.size()*sizeof(GpuVec),outputBytes=size_t(w)*h*sizeof(uint32_t);
   initBuffer(input,inputBytes);initBuffer(output,outputBytes);std::memcpy(input.mapped,data.data(),size_t(inputBytes));
   struct Dispatch {VkDevice d;VkCommandPool pool;VkDescriptorPool descriptors=VK_NULL_HANDLE;VkCommandBuffer cmd=VK_NULL_HANDLE;VkFence fence=VK_NULL_HANDLE;bool submitted=false;~Dispatch(){if(submitted)vkDeviceWaitIdle(d);if(fence)vkDestroyFence(d,fence,nullptr);if(cmd)vkFreeCommandBuffers(d,pool,1,&cmd);if(descriptors)vkDestroyDescriptorPool(d,descriptors,nullptr);}} job{device,pool};

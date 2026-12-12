@@ -1,4 +1,5 @@
 #include "fusion3d/vulkan_preview.hpp"
+#include <chrono>
 int main(int argc,char** argv){
  using namespace fusion3d;
  if(argc!=2)return 1;
@@ -23,6 +24,17 @@ int main(int argc,char** argv){
  empty.light.power={0,0,0};Surface glow;glow.albedo={0,0,0};glow.emission={1,0,0};empty.spheres.push_back({{0,0,0},1,glow});
  auto emit=preview.render(empty,camera,32,32,4,2);auto center=emit[16*32+16];if(center.r<170||center.g||center.b)return 9;
  try{preview.render(world,camera,96,64,65,1);return 10;}catch(const std::invalid_argument&){}
+ RayWorld many;Surface blue;blue.albedo={.1f,.4f,.8f};
+ for(int y=-8;y<=8;y++)for(int x=-8;x<=8;x++)many.spheres.push_back({{x*.35f,y*.35f,1},.12f,blue});
+ many.triangles.push_back({{-3,-3,2},{3,-3,2},{0,3,2},red});
+ ComputeBVH tree(many);
+ if(tree.nodes.size()<2||tree.nodes[0].escape!=tree.nodes.size()||tree.order.size()!=290)return 11;
+ for(size_t i=0;i<tree.nodes.size();i++)if(tree.nodes[i].escape<=i||tree.nodes[i].escape>tree.nodes.size())return 12;
+ auto begin=std::chrono::steady_clock::now();auto brute=preview.render(many,camera,96,64,4,2,false);
+ auto middle=std::chrono::steady_clock::now();auto fast=preview.render(many,camera,96,64,4,2,true);
+ auto end=std::chrono::steady_clock::now();
+ for(size_t i=0;i<brute.size();i++)if(brute[i].r!=fast[i].r||brute[i].g!=fast[i].g||brute[i].b!=fast[i].b)return 13;
+ std::cout<<"Compute brute ms: "<<std::chrono::duration<double,std::milli>(middle-begin).count()<<"; BVH ms: "<<std::chrono::duration<double,std::milli>(end-middle).count()<<"\n";
  std::cout<<preview.deviceName()<<" physical GPU type: "<<preview.hardwareGPU()<<"\n";
  return 0;
 }

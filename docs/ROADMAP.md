@@ -31,3 +31,5 @@ Rectified stereo dense depth and textured surface meshing are implemented for kn
 Vulkan compute preview is implemented; physical GPU performance and full GPU path tracing remain open.
 
 Vulkan stochastic multi-sample and multi-bounce rendering foundation implemented; optimized GPU acceleration structures and CPU feature parity are pending.
+
+CPU-built stackless Vulkan BVH traversal implemented with brute-force comparison; GPU-side builds/refit and physical hardware benchmarks remain pending.

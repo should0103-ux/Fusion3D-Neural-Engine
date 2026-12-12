@@ -10,7 +10,10 @@ jobs:
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
       - name: Record accelerator benchmark
-        run: build/EmbreeTest | tee fusion-acceleration.txt
+        run: |
+          set -o pipefail
+          build/EmbreeTest | tee fusion-acceleration.txt
+          build/VulkanPreviewTest build/preview.comp.spv | tee fusion-compute-benchmark.txt
       - name: Encode and verify preview
         run: |
           bash scripts/export-video.sh build fusion-preview.mp4
@@ -146,6 +149,7 @@ jobs:
             fusion-cloth.mp4
             fusion-glass.png
             fusion-acceleration.txt
+            fusion-compute-benchmark.txt
             fusion-scattering.png
             fusion-hair.mp4
             fusion-attached-motion.mp4
