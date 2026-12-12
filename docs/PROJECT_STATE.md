@@ -23,3 +23,5 @@ Pretrained relative-depth inference verified. Native CPU/Vulkan video export fro
 TripoSR full-object model execution configured in a separate CPU CI job, awaiting actual result. All original requirements remain open until their acceptance gates pass.
 
 TripoSR run 48948773296 failed during dependency resolution before inference; version conflict fix ea856eb is committed. Landmark-driven humanoid skeleton construction and auto-weight integration are implemented; anatomical landmark inference and production character rig quality remain pending.
+
+TripoSR retry 48950306949 failed before inference because scikit_build_core was absent; added its build dependency. Added neural pose landmark candidate extraction via MediaPipe and an independent actual-model test. Candidate mesh registration and neutral skeleton fitting remain open.

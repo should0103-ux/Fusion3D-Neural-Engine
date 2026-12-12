@@ -27,7 +27,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build libgl1-mesa-dri libglx-mesa0 xvfb xauth
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0 torchvision==0.21.0
-          python -m pip install numpy==1.26.4 setuptools wheel ninja cmake pybind11
+          python -m pip install numpy==1.26.4 setuptools wheel ninja cmake pybind11 scikit-build-core
           python -m pip install omegaconf==2.3.0 Pillow==10.1.0 einops==0.7.0 transformers==4.49.0 trimesh==4.0.5 'huggingface-hub==0.29.3' 'imageio[ffmpeg]' xatlas==0.0.9 moderngl==5.10.0 rembg==2.0.65 onnxruntime==1.20.1 scipy
           MAX_JOBS=2 python -m pip install --no-build-isolation 'git+https://github.com/tatsy/torchmcubes.git@a9ac95aa329957ba646e7bb057f825f5dfa77f38'
       - name: Fetch official model and pinned upstream source

@@ -45,3 +45,5 @@ Actual pretrained monocular relative-depth inference passed (run 48947808790). A
 Actual neural depth surface video export passed in both native backends (run 48948030473). Separate real TripoSR object benchmark configured; its result is pending.
 
 19-joint landmark-driven humanoid binding added with native automatic weighting. This requires supplied mesh-local landmarks and is not fully automatic human rig discovery.
+
+Optional neural pose candidate detection added (33 estimated points to 19 named joints); actual model test and mesh alignment remain pending.
