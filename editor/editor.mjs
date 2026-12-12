@@ -1,4 +1,4 @@
-import {SceneHistory,clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
+import {editTrackKey,SceneHistory,clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
 const el=id=>document.getElementById(id),canvas=el("preview"),ctx=canvas.getContext("2d");
 let scene=defaultScene(),selected=0,vertexIndex=0,playing=false,start=0,handle=0;
 const history=new SceneHistory();
@@ -83,7 +83,7 @@ function sync(){
  el("shutter").value=scene.render.shutter??0;el("temporalSteps").value=scene.render.temporalSteps??1;
  el("fov").value=sample(cam.fov,ct,55);el("focus").value=pose.focusDistance;el("aperture").value=sample(cam.apertureRadius,ct,0);
  for(const id of ["width","height","fps","frames","samples"])el(id).value=scene.render[id];
- draw();
+ syncTrackKeys();draw();
 }
 const track=(o,key,value,fallback)=>{o[key]=setTrack(o[key],sceneTime(),value,el("key").checked,fallback);};
 function snapshot(){return {scene:clone(scene),selected,vertexIndex,time:time()};}
@@ -141,6 +141,44 @@ el("play").onclick=()=>{if(playing){stop();return;}playing=true;el("play").textC
 el("open").onclick=()=>el("file").click();
 el("file").onchange=async()=>{try{const f=el("file").files[0];if(!f)return;if(f.size>8*1024*1024)throw Error("Scene file too large");let d=validate(JSON.parse(await f.text()));stop();if(transaction(()=>{scene=d;selected=0;vertexIndex=0;el("time").value=0;}))message("Scene loaded (Undo restores previous scene)");}catch(e){message(e.message);}finally{el("file").value="";}};
 el("save").onclick=()=>{try{validate(scene);const url=URL.createObjectURL(new Blob([JSON.stringify(scene,null,2)+"\n"],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="fusion-scene.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message("Scene JSON exported. Keep its relative assets beside the file.");}catch(e){message(e.message);}};
+
+function chosenTrack(){
+ const [scope,key]=el("trackSelect").value.split(":");
+ if(scope==="camera"){
+  const t=sceneTime(),active=activeCamera(scene,t);
+  return {owner:active.camera,key,offset:t-active.time,localTime:active.time};
+ }
+ const ob=current();
+ if(!ob)return {owner:null,key,offset:0,localTime:sceneTime()};
+ if(scope==="object"&&(ob.type==="quad"||(["rotation","scale"].includes(key)&&!["mesh","hair"].includes(ob.type))))return {owner:null,key,offset:0,localTime:sceneTime()};
+ return {owner:scope==="material"?ob.material:ob,key,offset:0,localTime:sceneTime()};
+}
+function syncTrackKeys(){
+ const {owner,key}=chosenTrack(),keys=owner?.[key]?.keys;
+ const select=el("trackKey"),prior=select.value;
+ select.replaceChildren(...(Array.isArray(keys)?keys:[]).map((k,i)=>new Option(k.time.toFixed(4)+" s — "+JSON.stringify(k.value),String(i))));
+ if([...select.options].some(o=>o.value===prior))select.value=prior;
+ const valid=Array.isArray(keys)&&keys.length>0;
+ for(const id of ["trackKey","keyJump","keyMove","keyDelete","keyInterp"])el(id).disabled=!valid;
+ if(valid)el("keyInterp").value=keys[Number(select.value)]?.interpolation??"linear";
+}
+function mutateKey(op,value){
+ const {owner,key}=chosenTrack();
+ if(!owner)throw Error("Select a valid track");
+ owner[key]=editTrackKey(owner[key],Number(el("trackKey").value),op,value);
+}
+el("trackSelect").onchange=syncTrackKeys;
+el("trackKey").onchange=syncTrackKeys;
+el("keyJump").onclick=()=>{const {owner,key,offset}=chosenTrack(),k=owner?.[key]?.keys?.[Number(el("trackKey").value)],speed=scene.render.motionSpeed??1;
+ if(!k||speed<=0)return;
+ const target=(k.time+offset)/speed;
+ if(target<0||target>duration()){message("Key lies outside the visible timeline");return;}
+ stop();el("time").value=target;sync();
+};
+el("keyMove").onclick=action(()=>{stop();mutateKey("move",chosenTrack().localTime);});
+el("keyDelete").onclick=action(()=>{stop();mutateKey("remove");});
+el("keyInterp").onchange=action(()=>mutateKey("interpolation",el("keyInterp").value));
+
 let videoURL;
 el("render").onclick=async()=>{
  const btn=el("render");btn.disabled=true;
