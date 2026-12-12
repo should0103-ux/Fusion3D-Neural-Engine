@@ -18,6 +18,9 @@ if "--require-cinematic" in sys.argv:
         x0,y0,x1,y1=fr["normalized_bounds"]
         assert .02<=x0<x1<=.98 and .02<=y0<y1<=.98,fr
         assert .25<=fr["height_fraction"]<=.96,fr
+    fit=r["auto_framing"]
+    assert [v["camera"] for v in fit]==["Wide","Three-quarter"]
+    assert all(0<v["lens_scale"]<=1 and 1<=v["attempts"]<=9 for v in fit)
     states=r["camera_states"]
     assert [v["camera"] for v in states]==["Wide","Wide","Three-quarter","Three-quarter"]
     for x,y in ((states[0],states[1]),(states[2],states[3])):
