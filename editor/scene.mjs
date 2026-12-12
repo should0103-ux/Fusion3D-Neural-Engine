@@ -46,3 +46,23 @@ export function activeCamera(scene,t){
  const shot=scene.shots?.find(s=>t>=s.start&&t<s.end);
  return shot?{camera:shot.camera,time:t-shot.start}:{camera:scene.camera,time:t};
 }
+
+export function cameraPose(scene,t){
+ const {camera:c,time:ct}=activeCamera(scene,t);
+ let position=sample(c.position,ct,[0,1,-5]),target=sample(c.target,ct,[0,0,0]);
+ if(c.trackObject!==undefined){
+  const matches=scene.objects.filter(o=>o.name===c.trackObject&&o.type!=="quad");
+  if(matches.length!==1)throw Error("Missing or ambiguous tracking subject");
+  const center=sample(matches[0].position,t,[0,0,0]);
+  target=center.map((x,i)=>x+sample(c.trackOffset,ct,[0,0,0])[i]);
+  if(c.followOffset!==undefined)position=center.map((x,i)=>x+sample(c.followOffset,ct,[0,0,0])[i]);
+ }
+ return {position,target,focusDistance:c.autoFocus?Math.hypot(...target.map((x,i)=>x-position[i])):sample(c.focusDistance,ct,5)};
+}
+export function transformVertex(v,position,rotation,scale){
+ let [x,y,z]=v.map((a,i)=>a*scale[i]);
+ let c=Math.cos(rotation[0]),s=Math.sin(rotation[0]);[y,z]=[c*y-s*z,s*y+c*z];
+ c=Math.cos(rotation[1]);s=Math.sin(rotation[1]);[x,z]=[c*x+s*z,-s*x+c*z];
+ c=Math.cos(rotation[2]);s=Math.sin(rotation[2]);[x,y]=[c*x-s*y,s*x+c*y];
+ return [x+position[0],y+position[1],z+position[2]];
+}
