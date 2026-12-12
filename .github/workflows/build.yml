@@ -51,6 +51,10 @@ jobs:
           test "$(find build/exact-frame -name 'frame*.ppm' | wc -l)" -eq 1
           ffmpeg -hide_banner -loglevel error -framerate 24 -i build/cinematic-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-cinematic-motion.mp4
           ffmpeg -v error -i fusion-cinematic-motion.mp4 -f null -
+      - name: Export shutter motion preview
+        run: |
+          ffmpeg -hide_banner -loglevel error -framerate 24 -i build/shutter-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-shutter.mp4
+          ffmpeg -v error -i fusion-shutter.mp4 -f null -
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -66,5 +70,6 @@ jobs:
             fusion-studio.png
             fusion-imported-rig.mp4
             fusion-cinematic-motion.mp4
+            fusion-shutter.mp4
           retention-days: 7
           if-no-files-found: error
