@@ -1,13 +1,13 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "e2452d1516827557c33f78cf1428e4860bdaa68d",
+  "as_of_commit": "5c8abf47ce7980c07046e55f19c65b2cd9538e55",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
       "id": "G01",
       "title": "Native engine and resource management",
       "score": 1,
-      "evidence": "C++ scene engine and CPU acceleration tests; production memory/resource lifecycle benchmarks remain"
+      "evidence": "Native engine and CPU acceleration verified; storage availability preflight and streamed source/video/asset hashes added with independent tests; CI 49009048136 pending. Estimate is not a hard disk quota or production memory benchmark."
     },
     {
       "id": "G02",
@@ -19,13 +19,13 @@
       "id": "G03",
       "title": "3D asset interchange",
       "score": 1,
-      "evidence": "Weighted/rotated/automatic rig parity previously passed. Untextured USD and calibrated lighting restored and passed in 49006952934; later rig step failed due to quaternion dispatch regression, fixed in 0b49771e. Texture color render still unresolved; retry 49008427729 pending."
+      "evidence": "Native weighted/rotated/automatic rig and combined morph+skin parity passed in individual steps of 49008427729. USD base texture connected/packed but render-color acceptance failed in same run. Textured optical-unit normalization and emission diagnostic stats added, retry 49008935227 pending."
     },
     {
       "id": "G04",
       "title": "PBR textures and materials",
       "score": 1,
-      "evidence": "Native color/metal/roughness/normal textures verified. USD imported UV and packed PNG but color render remains grayscale. Texture-only clipping and isolated emission diagnostic added, retry 49006952934 pending; strict color threshold unchanged."
+      "evidence": "Native color/metal/roughness/normal maps verified. USD base texture still rendered grayscale despite valid UVs and packed image. Optical normalization and emission color diagnostics queued; strict color test unchanged."
     },
     {
       "id": "G05",
@@ -43,13 +43,13 @@
       "id": "G07",
       "title": "Character rigging, IK, retargeting and motion",
       "score": 1,
-      "evidence": "Native IK, pose capture and weighted/rotated/19-joint auto-binding verified. Quaternion dispatch regression in new scalar morph bridge identified and corrected; combined morph+skin parity pending 49008427729. Generated MPFB armature/action passed; natural multi-character motion remains open."
+      "evidence": "Native IK, video pose, weighted/rotated/19-joint synthetic auto-binding verified. Combined editable shape keys and native skin deformation plus reopen passed in 49008427729; subsequent texture failed. Natural multi-character motion remains open."
     },
     {
       "id": "G08",
       "title": "Facial expression and speech animation",
       "score": 1,
-      "evidence": "MediaPipe/Rhubarb/Piper verified; actual Chromium morph weight keyframes, undo/redo and JSON export passed 49005584018. Combined Blender morph+skin acceptance pending; realistic facial motion and lip-sync accuracy open."
+      "evidence": "MediaPipe/Rhubarb/Piper, browser morph edits and actual combined Blender shape-key/skin transfer verified. Realistic facial rigs and speech accuracy remain open."
     },
     {
       "id": "G09",
@@ -73,7 +73,7 @@
       "id": "G12",
       "title": "Realistic human character generation",
       "score": 1,
-      "evidence": "Actual external MPFB 2.0.17 dressed adult parametric character generation, hair/skin/clothes, armature, keyed animation, three rendered frames and editable blend reopening passed 49006883646. Asset pack bytes pinned; generated two-shot narrated production added, CI 49008553486 pending. Photorealistic quality, diverse generated characters and prompt-driven synthesis unverified."
+      "evidence": "Actual MPFB clothed parametric character generation, rig, animation and editable Blender reopen passed 49006883646; two-shot 24-frame 12-fps narrated generated-character MP4 passed 49008553486. Photorealistic quality, diverse characters and prompt-driven generation remain open."
     },
     {
       "id": "G13",
@@ -103,13 +103,13 @@
       "id": "G17",
       "title": "Professional unified editor",
       "score": 1,
-      "evidence": "Actual Chromium editor and animated camera parity verified; browser morph editing, undo/redo and export passed 49005584018. Full professional tools and physical-device acceptance remain."
+      "evidence": "Actual Chromium editor including morph weights verified. Added preview mesh-index, morph/rig work budgets and weight/hierarchy validation, new tests pending 49008908543/49008908607. Full professional modeling/rig tools and physical device acceptance remain."
     },
     {
       "id": "G18",
       "title": "Direct Blender and licensed Unreal integration",
       "score": 1,
-      "evidence": "Actual Blender application import, calibrated lights, weighted/rotated/automatic skin parity and MPFB creation verified. Existing untextured USD regression recovered in 49006952934; quaternion dispatch fix pending revalidation. General rig/material interchange and licensed Unreal runtime remain open."
+      "evidence": "Actual Blender native skeleton, rotated bind, automatic weights and combined morph/skin parity passed. Generated MPFB character production passed 49008553486. USD texture color regression unresolved; licensed Unreal runtime remains unverified."
     },
     {
       "id": "G19",
@@ -121,7 +121,7 @@
       "id": "G20",
       "title": "Final quality, stability and performance acceptance",
       "score": 1,
-      "evidence": "Short two-shot technical human-asset benchmark passed 49000958386; strict auto-framing passed 49003630976 and extended 72-frame narrated studio passed 49003710804. Partial technical quality only; subjective reference comparison, automatic human synthesis, physical GPU and production/device acceptance remain open. Actual parametric generation and three-frame render passed 49006883646; generated full 24-frame narrated studio acceptance pending."
+      "evidence": "Existing asset studio and strict auto-framing, 72-frame narrated studio, actual MPFB generation and generated 24-frame two-shot narrated studio passed 49008553486. Technical benchmarks only; subjective quality, physical GPU and production/device stability remain open."
     }
   ],
   "points": 21,
@@ -186,13 +186,19 @@
     49006608060,
     49006883646,
     49006883644,
-    49006952922
-  ],
-  "pending_runs": [
+    49006952922,
     49008427647,
-    49008427729,
     49008553486,
     49008553565
+  ],
+  "pending_runs": [
+    49008908607,
+    49008908543,
+    49008935227,
+    49008935142,
+    49009048136,
+    49009048153,
+    49009048001
   ],
   "failed_runs": [
     48992379379,
@@ -202,6 +208,7 @@
     49005470674,
     49005684868,
     49006608095,
-    49006952934
+    49006952934,
+    49008427729
   ]
 }
