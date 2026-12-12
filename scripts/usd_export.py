@@ -29,7 +29,11 @@ def read_frame(path):
         # Native +Z-forward coordinate convention -> USD right-handed world.
         p=[(points[i],points[i+1],-points[i+2]) for i in range(0,len(points),3)]
         idx=[v for i in range(0,len(indices),3) for v in (indices[i],indices[i+2],indices[i+1])]
-        groups[name]=(p,idx,counts,shaders[name])
+        normals=None
+        if item.get('interpolation')=='smooth':
+            n=floats(mesh.get('N'),len(points))
+            normals=[(n[i],n[i+1],-n[i+2]) for i in range(0,len(n),3)]
+        groups[name]=(p,idx,counts,shaders[name],normals)
     return camera.attrib,matrix,groups
 
 def export(scene,output,renderer,first=0,last=0):
@@ -56,7 +60,7 @@ def export(scene,output,renderer,first=0,last=0):
         for frame in range(first,last+1):
             c,m,groups=read_frame(tmp/f"frame{frame:05d}.xml")
             time=Usd.TimeCode(frame)
-            signatures={name:(tuple(idx),tuple(counts),len(p)) for name,(p,idx,counts,mat) in groups.items()}
+            signatures={name:(tuple(idx),tuple(counts),len(p)) for name,(p,idx,counts,mat,normals) in groups.items()}
             if reference is None:reference=signatures
             elif signatures!=reference:raise ValueError("Changing topology or group structure not supported")
             # Matrix rows are local right, up, forward, position; USD camera faces -Z.
@@ -69,7 +73,7 @@ def export(scene,output,renderer,first=0,last=0):
             cam.GetHorizontalApertureAttr().Set(36 if aspect>=1 else 36*aspect,time)
             cam.GetVerticalApertureAttr().Set(36/aspect if aspect>=1 else 36,time)
             cam.GetFocusDistanceAttr().Set(float(c["focaldistance"]),time)
-            for name,(points,idx,counts,mat) in groups.items():
+            for name,(points,idx,counts,mat,normals) in groups.items():
                 if name not in objects:
                     mesh=UsdGeom.Mesh.Define(stage,"/Fusion3D/"+name)
                     mesh.GetSubdivisionSchemeAttr().Set(UsdGeom.Tokens.none)
@@ -85,6 +89,9 @@ def export(scene,output,renderer,first=0,last=0):
                 data=Vt.Vec3fArray([Gf.Vec3f(*v) for v in points])
                 mesh.GetPointsAttr().Set(data,time)
                 mesh.GetExtentAttr().Set(UsdGeom.PointBased.ComputeExtent(data),time)
+                if normals is not None:
+                    mesh.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+                    mesh.GetNormalsAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*v) for v in normals]),time)
                 for target,source in (("diffuseColor","base_color"),("emissiveColor","emission_color")):
                     shader.CreateInput(target,Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*floats(mat[source],3)),time)
                 for key in ("metallic","roughness","ior"):
