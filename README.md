@@ -70,3 +70,6 @@ Add `--include-lights` to `scripts/usd_export.py` and `--require-lights` to `scr
 
 ### Camera cut inspector and lighting calibration
 Camera cuts can be inserted without overlap, removed, or split at the playhead for static cameras; animated splitting explicitly rejects. Edits are undoable. New regression is pending. Blender light import supports an explicit `--light-intensity-scale` and `--verify-light-contribution` comparison. The initial native lighting test failed image contrast despite successful import/render; a calibrated retry is pending. The scale is not a measured radiometric conversion.
+
+### Editable limb trajectories
+`python3 scripts/limb_motion.py scene.json "Character" motion.json animated.json` compiles authored mesh-local wrist/ankle coordinates into editable native IK target tracks for a named rig with matching anatomical joint names and no existing IK constraints. Motion JSON is a list of `{ "time": 0, "targets": { "left_wrist": [-1,1.6,0] } }` samples with identical limb names and strictly increasing times. Output stays beside the source. This is not automatic video motion capture, and limb reachability and realistic motion require artist review. Actual native render acceptance is configured, pending. Calibrated Blender lighting retry 48997532282 passed; radiometric equivalence remains unverified.
