@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import sys
 import bpy
@@ -14,13 +15,16 @@ def main():
     p.add_argument("--width",type=int,default=192);p.add_argument("--height",type=int,default=128)
     p.add_argument("--samples",type=int,default=16)
     p.add_argument("--require-lights",action="store_true")
+    p.add_argument("--light-intensity-scale",type=float,default=1.0)
+    p.add_argument("--verify-light-contribution",action="store_true")
     a=p.parse_args(sys.argv[sys.argv.index("--")+1:])
     source=Path(a.source).resolve(strict=True);out=Path(a.output).resolve()
     if source.suffix not in (".usd",".usda",".usdc") or out.exists():raise ValueError("Expected USD and new output directory")
     if not 16<=a.width<=4096 or not 16<=a.height<=4096 or not 1<=a.samples<=128:raise ValueError("Invalid render settings")
+    if not math.isfinite(a.light_intensity_scale) or not 0<a.light_intensity_scale<=1000:raise ValueError("Invalid light scale")
     original=sha(source)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    result=bpy.ops.wm.usd_import(filepath=str(source),set_frame_range=True,import_cameras=True,import_meshes=True,import_materials=True,import_lights=True)
+    result=bpy.ops.wm.usd_import(filepath=str(source),set_frame_range=True,import_cameras=True,import_meshes=True,import_materials=True,import_lights=True,light_intensity_scale=a.light_intensity_scale)
     if "FINISHED" not in result:raise RuntimeError("Blender USD import failed")
     scene=bpy.context.scene
     meshes=[o for o in scene.objects if o.type=="MESH"]
@@ -51,6 +55,17 @@ def main():
     for i in sorted({first,last}):
         scene.frame_set(i);scene.render.filepath=str(out/f"frame{i:05d}.png")
         bpy.ops.render.render(write_still=True)
+    scene.frame_set(first)
+    light_data=[{"name":o.name,"type":o.data.type,"energy":o.data.energy,"color":list(o.data.color),"position":list(o.matrix_world.translation)} for o in imported_lights]
+    if a.verify_light_contribution:
+        if not imported_lights:raise RuntimeError("No imported lights to verify")
+        visibility=[o.hide_render for o in imported_lights]
+        try:
+            for o in imported_lights:o.hide_render=True
+            scene.render.filepath=str(out/"lights-off.png")
+            bpy.ops.render.render(write_still=True)
+        finally:
+            for o,v in zip(imported_lights,visibility):o.hide_render=v
     if sha(source)!=original:raise RuntimeError("USD source modified")
     report={"schema":"fusion3d.blender_bridge.v1","blender_version":bpy.app.version_string,
             "source_sha256":original,"blend_sha256":sha(out/"scene.blend"),
@@ -59,7 +74,8 @@ def main():
             "first":first,"last":last,"camera_start":start,"camera_end":end,
             "preview_lighting_added":not bool(imported_lights),"original_native_light_transfer":bool(imported_lights),
             "imported_light_count":len(imported_lights),"imported_light_names":[o.name for o in imported_lights],
-            "radiometric_parity_verified":False,
+            "radiometric_parity_verified":False,"light_intensity_scale":a.light_intensity_scale,
+            "imported_light_data":light_data,"light_off_comparison":a.verify_light_contribution,
             "evaluated_geometry_not_native_rig":True}
     (out/"report.json").write_text(json.dumps(report,indent=2))
 if __name__=="__main__":main()
