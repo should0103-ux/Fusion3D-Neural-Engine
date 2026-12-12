@@ -6,7 +6,12 @@ import subprocess
 import sys
 from PIL import Image,ImageChops,ImageStat
 root=Path(sys.argv[1]);r=json.loads((root/"report.json").read_text())
-assert r["source_asset_based"] and not r["human_generated_from_prompt"]
+if "--parametric" in sys.argv:
+    assert r["parametric_character_generated"] and not r["source_asset_based"]
+    assert len(r["projected_character_bounds"])==r["frame_count"]
+    assert all(.02<=b[0]<b[2]<=.98 and .02<=b[1]<b[3]<=.98 for b in r["projected_character_bounds"])
+else:assert r["source_asset_based"]
+assert not r["human_generated_from_prompt"]
 assert r["vertex_count"]>1000 and r["bone_count"]>=15 and r["action_count"]>=1 and r["packed_images"]>=1
 assert r["bone_motion_max"]>1e-5
 if "--require-cinematic" in sys.argv:
