@@ -134,6 +134,11 @@ jobs:
           python3 scripts/cinematic_acceptance.py build/FusionDocumentRender build/FusionComputePreview build/preview.comp.spv assets/scenes/integrated-cinematic.json build/integrated-cinematic
           cp build/integrated-cinematic/cpu.mp4 fusion-integrated-cpu.mp4
           cp build/integrated-cinematic/compute.mp4 fusion-integrated-compute.mp4
+      - name: Verify one-command project export
+        run: |
+          python3 scripts/fusion_render.py assets/scenes/compute-preview.json build/one-command-output --quality quick
+          cp build/one-command-output/video.mp4 fusion-one-command.mp4
+          cp build/one-command-output/report.json fusion-one-command-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -174,6 +179,8 @@ jobs:
             fusion-compute-glass.mp4
             fusion-integrated-cpu.mp4
             fusion-integrated-compute.mp4
+            fusion-one-command.mp4
+            fusion-one-command-report.json
           retention-days: 7
           if-no-files-found: error
 
@@ -194,3 +201,4 @@ jobs:
           /usr/bin/python3 scripts/sparse_sfm_test.py
           /usr/bin/python3 scripts/stereo_surface_test.py
           python3 scripts/reference_timing_test.py
+          python3 scripts/fusion_render_test.py

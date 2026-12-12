@@ -1,1 +1,15 @@
-# Fusion3D-Neural-Engine
+# Fusion3D Neural Engine
+
+Independent native C++20 scene engine with CPU ray rendering and Vulkan compute. No Blender or Unreal runtime dependency. This is an evolving prototype, not a finished photorealistic AI video generator.
+
+## Quick start (Linux)
+Install the dependencies listed in .github/workflows/build.yml, then:
+```sh
+cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DFUSION3D_REQUIRE_EMBREE=ON -DFUSION3D_REQUIRE_COMPUTE=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+python3 scripts/fusion_render.py assets/scenes/integrated-cinematic.json output --quality quick
+```
+The output directory contains an MP4, verified stream metadata, render settings and a report. The original editable scene and relative assets are preserved. Add --backend vulkan to use the compute renderer; CPU and compute have different quality/features. The editor is launched locally with python3 editor/server.py --renderer build/FusionDocumentRender. It is not an Android app or public hosted service.
+
+## Project continuity
+Read docs/PROJECT_STATE.md and docs/ROADMAP.md before modifying the engine. Use actual CI results, not file count, to judge completion.
