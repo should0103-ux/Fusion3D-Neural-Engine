@@ -5,8 +5,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev libembree-dev python3-opencv
-      - run: cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DFUSION3D_REQUIRE_EMBREE=ON -DCMAKE_BUILD_TYPE=Release
+      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev libembree-dev python3-opencv glslang-tools
+      - run: cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DFUSION3D_REQUIRE_EMBREE=ON -DFUSION3D_REQUIRE_COMPUTE=ON -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
       - name: Record accelerator benchmark
@@ -117,6 +117,10 @@ jobs:
           build/FusionDocumentRender assets/scenes/mesh-edit.json build/mesh-edit-frames
           ffmpeg -hide_banner -loglevel error -framerate 24 -i build/mesh-edit-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-mesh-edit.mp4
           ffmpeg -v error -i fusion-mesh-edit.mp4 -f null -
+      - name: Export Vulkan compute preview
+        run: |
+          ffmpeg -hide_banner -loglevel error -framerate 24 -i build/compute-frames/frame%05d.ppm -c:v libx264 -pix_fmt yuv420p fusion-compute.mp4
+          ffmpeg -v error -i fusion-compute.mp4 -f null -
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -150,5 +154,6 @@ jobs:
             fusion-stereo-surface.obj
             fusion-stereo-texture.png
             fusion-mesh-edit.mp4
+            fusion-compute.mp4
           retention-days: 7
           if-no-files-found: error
