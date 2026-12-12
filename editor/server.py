@@ -65,6 +65,35 @@ def validate_scene(doc):
             v, f = obj.get("vertices"), obj.get("faces")
             if not isinstance(v, list) or not isinstance(f, list) or len(v) > 20000:
                 raise ValueError("Invalid inline mesh")
+            if len(f)>20000 or any(not isinstance(face,list) or len(face)!=3 or any(type(i) is not int or not 0<=i<len(v) for i in face) for face in f):
+                raise ValueError("Invalid preview triangle indices")
+            def vec3(p):
+                return isinstance(p,list) and len(p)==3 and all(type(x) in (int,float) and math.isfinite(x) and abs(x)<=1000 for x in p)
+            if not v or not all(vec3(p) for p in v):raise ValueError("Invalid inline vertices")
+            morphs=obj.get("morphs",[])
+            if not isinstance(morphs,list) or len(morphs)>32 or len(v)*len(morphs)*r["frames"]>5_000_000:
+                raise ValueError("Morph evaluation exceeds preview budget")
+            for morph in morphs:
+                if not isinstance(morph,dict) or not isinstance(morph.get("delta"),list) or len(morph["delta"])!=len(v) or not all(vec3(p) for p in morph["delta"]):
+                    raise ValueError("Invalid preview morph")
+            rig=obj.get("rig")
+            if rig is not None:
+                if not isinstance(rig,dict) or not isinstance(rig.get("joints"),list) or not 1<=len(rig["joints"])<=128:
+                    raise ValueError("Invalid preview skeleton")
+                if len(v)*len(rig["joints"])*r["frames"]>20_000_000:
+                    raise ValueError("Rig evaluation exceeds preview budget")
+                for i,joint in enumerate(rig["joints"]):
+                    if not isinstance(joint,dict) or type(joint.get("parent",-1)) is not int or not -1<=joint.get("parent",-1)<i:
+                        raise ValueError("Invalid preview joint hierarchy")
+                if "weights" in rig:
+                    weights=rig["weights"]
+                    if not isinstance(weights,list) or len(weights)!=len(v):raise ValueError("Invalid preview skin weights")
+                    for w in weights:
+                        if not isinstance(w,dict):raise ValueError("Invalid preview skin weights")
+                        ids,values=w.get("joints"),w.get("values")
+                        if not isinstance(ids,list) or not isinstance(values,list) or not 1<=len(ids)==len(values)<=4 or any(type(j) is not int or not 0<=j<len(rig["joints"]) for j in ids) or any(type(x) not in (int,float) or not math.isfinite(x) or x<0 for x in values) or sum(values)<=0:
+                            raise ValueError("Invalid preview skin weights")
+                elif rig.get("autoWeights") is not True:raise ValueError("Expected explicit or automatic skin weights")
             count = len(f)
             modifiers = obj.get("modifiers", [])
             if not isinstance(modifiers,list) or len(modifiers)>8:
