@@ -5,6 +5,9 @@ on:
     paths:
       - 'scripts/mpfb_character_backend.py'
       - 'scripts/mpfb_prepare_assets.py'
+      - 'scripts/mpfb_studio_sequence.py'
+      - 'scripts/blender_character_acceptance.py'
+      - 'scripts/blender_studio_delivery.py'
       - '.github/workflows/mpfb-character.yml'
 permissions:
   contents: read
@@ -42,7 +45,7 @@ jobs:
       - name: Fetch official separately licensed system assets
         run: |
           curl -fL --retry 2 --max-time 300 'https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip' -o system-assets.zip
-          sha256sum system-assets.zip
+          echo 'b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107  system-assets.zip' | sha256sum -c -
       - name: Create clothed parametric character and render in Blender
         run: |
           blender-4.5.3-linux-x64/blender -b --python-exit-code 1 --python scripts/mpfb_prepare_assets.py -- system-assets.zip
@@ -53,9 +56,19 @@ jobs:
           test -s mpfb-output/frame00001.png
           test -s mpfb-output/frame00012.png
           blender-4.5.3-linux-x64/blender -b mpfb-output/character.blend --python-exit-code 1 --python-expr "import bpy; assert any(o.type=='ARMATURE' and len(o.data.bones)>=15 for o in bpy.context.scene.objects); assert bpy.data.actions"
+      - name: Render generated character two-shot video and synchronized narration
+        run: |
+          sudo apt-get install -y ffmpeg espeak-ng python3-pil
+          blender-4.5.3-linux-x64/blender -b mpfb-output/character.blend --python-exit-code 1 --python scripts/mpfb_studio_sequence.py -- generated-studio
+          /usr/bin/python3 scripts/blender_character_acceptance.py generated-studio --parametric
+          printf '%s\n' '[{"narration":"Hello.","caption":"Hello."},{"narration":"Welcome.","caption":"Welcome."}]' > generated-script.json
+          /usr/bin/python3 scripts/blender_studio_delivery.py generated-studio generated-script.json generated-delivery
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: parametric-character
-          path: mpfb-output/
+          path: |
+            mpfb-output/
+            generated-studio/
+            generated-delivery/
           retention-days: 7
