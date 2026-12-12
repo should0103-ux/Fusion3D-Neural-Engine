@@ -14,3 +14,8 @@ assert a.size==b.size==(192,128)
 assert max(ImageStat.Stat(a).stddev)>5
 assert sum(ImageStat.Stat(ImageChops.difference(a,b)).mean)/3>1
 print("Actual Blender application import, editable blend, camera motion and two Cycles renders verified")
+
+if "--require-lights" in sys.argv:
+    assert r["imported_light_count"]>=1 and r["original_native_light_transfer"]
+    assert not r["preview_lighting_added"]
+    print("Imported editable native light objects verified; intensity parity not measured")
