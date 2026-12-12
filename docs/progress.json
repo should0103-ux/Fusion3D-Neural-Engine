@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "ed7ca384558560a0020a7d540647a576f95a0",
+  "as_of_commit": "b5a726d575b3b57294d7a76ab96ba097740fcabe",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -43,7 +43,7 @@
       "id": "G07",
       "title": "Character rigging, IK, retargeting and motion",
       "score": 1,
-      "evidence": "Native rigs and clips verified; complex multi-character constraints and editing remain"
+      "evidence": "Native rigs and clips verified; authored mesh-local limb targets to editable IK tracks implemented, actual render acceptance 48997816879 pending; natural motion and multi-character quality remain"
     },
     {
       "id": "G08",
@@ -103,13 +103,13 @@
       "id": "G17",
       "title": "Professional unified editor",
       "score": 1,
-      "evidence": "Full timeline CI 48992233516 passed; camera cut insertion, removal and static split controls committed, tests pending. Full editor acceptance remains open."
+      "evidence": "Full timeline CI passed; camera cut core independent-tools job 48997599106 passed, full workflow pending; complete UI and browser interaction acceptance remain open"
     },
     {
       "id": "G18",
       "title": "Direct Blender and licensed Unreal integration",
       "score": 1,
-      "evidence": "Actual Blender app CI 48990851737 passed; lighting import rendered but contrast threshold failed in 48992379379. Explicit calibration and light contribution test queued in 48997532282; native rigs and Unreal runtime remain open."
+      "evidence": "Actual Blender app and calibrated editable point-light import plus lights-on/off acceptance passed 48990851737 and 48997532282; physical light parity, animated light fidelity, native rigs and Unreal runtime remain open"
     },
     {
       "id": "G19",
@@ -144,11 +144,13 @@
     48991271480,
     48991693418,
     48992233516,
-    48992379423
+    48992379423,
+    48997532282
   ],
   "pending_runs": [
-    48997532282,
-    48997532291
+    48997532291,
+    48997599106,
+    48997816879
   ],
   "failed_runs": [
     48992379379
