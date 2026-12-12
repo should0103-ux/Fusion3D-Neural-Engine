@@ -83,7 +83,20 @@ export function editedVertices(ob,t){
   const delta=sample(e.offset,t,[0,0,0]);
   vertices[e.index]=vertices[e.index].map((v,i)=>v+delta[i]);
  }
+ for(const m of ob.morphs??[]){
+  if(!Array.isArray(m.delta)||m.delta.length!==vertices.length)throw Error("Invalid morph delta count");
+  const w=sample(m.weight,t,0);
+  if(!Number.isFinite(w))throw Error("Invalid morph weight");
+  for(let i=0;i<vertices.length;i++){
+   const d=m.delta[i];if(!Array.isArray(d)||d.length!==3||d.some(v=>!Number.isFinite(v)))throw Error("Invalid morph delta");
+   vertices[i]=vertices[i].map((v,j)=>v+w*d[j]);
+  }
+ }
  return vertices;
+}
+export function editMorphWeight(ob,index,t,weight,animate){
+ if(ob?.type!=="mesh"||!Number.isInteger(index)||!ob.morphs?.[index]||!Number.isFinite(t)||t<0||!Number.isFinite(weight)||Math.abs(weight)>10)throw Error("Invalid morph edit");
+ const m=ob.morphs[index];m.weight=setTrack(m.weight,t,weight,animate,0);
 }
 export function editVertex(ob,index,t,offset,animate){
  if(!Array.isArray(ob.vertices)||!Number.isInteger(index)||index<0||index>=ob.vertices.length||!Array.isArray(offset)||offset.length!==3||offset.some(v=>!Number.isFinite(v)))throw Error("Invalid vertex edit");
