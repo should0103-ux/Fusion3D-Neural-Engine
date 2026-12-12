@@ -94,8 +94,8 @@ def rectify_pair(left,right,spec,report):
     if not 1e-6<baseline<10000:raise ValueError("Invalid stereo baseline")
     size=(spec["width"],spec["height"])
     distortion=np.zeros(5)
-    A,B,P,Q,_,_,_=cv2.stereoRectify(K,distortion,K,distortion,size,R,t,flags=cv2.CALIB_ZERO_DISPARITY,alpha=0)
-    if abs(Q[1,3])>1e-4 or Q[0,3]>=0:raise ValueError("Expected positive horizontal disparity; try reversing image order or another pair")
+    A,B,P,P2,Q,_,_=cv2.stereoRectify(K,distortion,K,distortion,size,R,t,flags=cv2.CALIB_ZERO_DISPARITY,alpha=0)
+    if abs(P2[1,3])>1e-4 or P2[0,3]>=0:raise ValueError("Expected positive horizontal disparity; try reversing image order or another pair")
     # Existing depth/mesh pipeline assumes centered intrinsics; translate both images
     # to the same centered principal point while preserving focal length and disparity.
     f=float(P[0,0]);newK=np.array([[f,0,size[0]/2],[0,f,size[1]/2],[0,0,1.]])
