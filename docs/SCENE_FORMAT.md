@@ -53,3 +53,6 @@ The browser now previews inline triangle geometry with animated position, Euler 
 ## Smooth surfaces and dielectric transmission
 Materials support smooth (boolean; default false) to interpolate area-weighted vertex normals computed from transformed, deformed mesh geometry. Use shared vertices for smooth connections and split vertices for hard edges. This does not preserve custom imported normals yet.
 Transmission (0–1) and ior (1.001–3) are animatable. Ideal dielectric rays use Fresnel reflection, Snell refraction and total internal reflection, with entry tint from albedo. This is an ideal interface model, not rough transmission or volume absorption. Closed meshes require consistent outward winding; nested media, transparent direct shadows and caustic sampling are not supported.
+
+## Environment illumination
+An optional environment object supports horizon and zenith (linear RGB), strength (0–100), rotation (radians), and map (equirectangular PNG relative to scene). Gradient colors, strength and rotation are animatable. Environment light is used for background and indirect rays. PNG maps are low-dynamic-range, not HDR/EXR, and importance sampling remains pending.
