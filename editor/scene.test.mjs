@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {SceneHistory,clone,sample,setTrack,defaultScene,validate,hexLinear,linearHex,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
+import {editTrackKey,SceneHistory,clone,sample,setTrack,defaultScene,validate,hexLinear,linearHex,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
 const scene=validate(defaultScene());assert.equal(scene.objects.length,2);
 let track=setTrack([0,0,0],2,[2,4,6],true,[0,0,0]);assert.deepEqual(sample(track,1,[0,0,0]),[1,2,3]);
 track=setTrack(track,2,[4,4,4],true,[0,0,0]);assert.equal(track.keys.length,2);assert.deepEqual(sample(track,1,[0,0,0]),[2,2,2]);
@@ -50,3 +50,19 @@ assert.equal(history.past.length,2);
 const tiny=new SceneHistory(5,1024);tiny.record(a,b);assert.equal(tiny.canUndo,false);
 history.clear();assert.equal(history.canUndo,false);assert.equal(history.canRedo,false);
 console.log("Undo/redo isolation, branch, selection, capacity and byte budget verified");
+
+const kf={keys:[{time:0,value:[0,0,0],interpolation:"linear"},{time:1,value:[2,4,6],outTangent:[1,2,3]},{time:2,value:[4,8,12]}]};
+const moved=editTrackKey(kf,1,"move",3);
+assert.deepEqual(moved.keys.map(k=>k.time),[0,2,3]);
+assert.deepEqual(moved.keys[2].outTangent,[1,2,3]);
+assert.equal(kf.keys[1].time,1);
+assert.throws(()=>editTrackKey(kf,1,"move",2));
+assert.throws(()=>editTrackKey(kf,1,"move",-1));
+assert.throws(()=>editTrackKey(kf,1,"move",Infinity));
+const stepped=editTrackKey(kf,0,"interpolation","step");
+assert.deepEqual(sample(stepped,.5,[0,0,0]),[0,0,0]);
+assert.throws(()=>editTrackKey(kf,0,"interpolation","invalid"));
+assert.deepEqual(editTrackKey(kf,1,"remove").keys.map(k=>k.time),[0,2]);
+assert.deepEqual(editTrackKey({keys:[{time:0,value:[1,2,3]}]},0,"remove"),[1,2,3]);
+assert.throws(()=>editTrackKey(kf,9,"remove"));
+console.log("Keyframe retiming, collision rejection, interpolation and deletion verified");
