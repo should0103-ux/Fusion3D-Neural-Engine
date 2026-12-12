@@ -1,0 +1,61 @@
+name: Optional MPFB character generation acceptance
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/mpfb_character_backend.py'
+      - 'scripts/mpfb_prepare_assets.py'
+      - '.github/workflows/mpfb-character.yml'
+permissions:
+  contents: read
+jobs:
+  character:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BLENDER_USER_RESOURCES: ${{ github.workspace }}/mpfb-profile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: makehumancommunity/mpfb2
+          ref: v2.0.17
+          path: external-mpfb
+          persist-credentials: false
+      - name: Install pinned Blender runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-6 libxi6 libxrender1 libxxf86vm1 libxfixes3 libgl1 libxkbcommon0 libsm6 libice6
+          base=https://download.blender.org/release/Blender4.5
+          curl -fL --retry 2 "$base/blender-4.5.3-linux-x64.tar.xz" -o blender.tar.xz
+          curl -fL --retry 2 "$base/blender-4.5.3.sha256" -o checksums.txt
+          grep 'blender-4.5.3-linux-x64.tar.xz$' checksums.txt | sed 's/blender-4.5.3-linux-x64.tar.xz$/blender.tar.xz/' | sha256sum -c -
+          tar -xf blender.tar.xz
+      - name: Build and enable separately licensed extension
+        run: |
+          mkdir -p mpfb-build
+          git -C external-mpfb rev-parse HEAD
+          blender-4.5.3-linux-x64/blender -b --command extension build --source-dir external-mpfb/src/mpfb --output-dir mpfb-build
+          package=$(find mpfb-build -maxdepth 1 -name '*.zip' -print -quit)
+          test -n "$package"
+          blender-4.5.3-linux-x64/blender -b --command extension install-file -r user_default -e "$package"
+      - name: Fetch official separately licensed system assets
+        run: |
+          curl -fL --retry 2 --max-time 300 'https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip' -o system-assets.zip
+          sha256sum system-assets.zip
+      - name: Create clothed parametric character and render in Blender
+        run: |
+          blender-4.5.3-linux-x64/blender -b --python-exit-code 1 --python scripts/mpfb_prepare_assets.py -- system-assets.zip
+          blender-4.5.3-linux-x64/blender -b --python-exit-code 1 --python-expr "import bpy; [bpy.data.objects.remove(o,do_unlink=True) for o in list(bpy.context.scene.objects)]" --python scripts/mpfb_character_backend.py -- mpfb-output
+      - name: Verify generated character
+        run: |
+          test -s mpfb-output/character.blend
+          test -s mpfb-output/frame00001.png
+          test -s mpfb-output/frame00012.png
+          blender-4.5.3-linux-x64/blender -b mpfb-output/character.blend --python-exit-code 1 --python-expr "import bpy; assert any(o.type=='ARMATURE' and len(o.data.bones)>=15 for o in bpy.context.scene.objects); assert bpy.data.actions"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: parametric-character
+          path: mpfb-output/
+          retention-days: 7
