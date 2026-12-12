@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "9b3ce6254a791aea7466b06e94dc0b073243a7ab",
+  "as_of_commit": "d2c178f2a71ae39e54dac333cad0f161b7c70934",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -61,7 +61,7 @@
       "id": "G10",
       "title": "Cinematic camera, lighting and timeline",
       "score": 1,
-      "evidence": "Camera motion, cuts, focus and light controls; collision, full timeline editing and complex continuity remain"
+      "evidence": "Native camera/cuts/focus and Blender two-shot character sequence verified; editable dolly, zoom, DOF and projected per-frame framing checks added, CI 49002987419 pending; full continuity and collision remain open."
     },
     {
       "id": "G11",
@@ -73,7 +73,7 @@
       "id": "G12",
       "title": "Realistic human character generation",
       "score": 0,
-      "evidence": "Clothed human GLB asset studio integration implemented; this imports an existing rigged character, not automatic generation. Automatic realistic human mesh, skin, hair and rig creation remain unverified."
+      "evidence": "Existing separately licensed clothed GLB character studio import/animation/render passed 49000958386. Automatic human geometry, skin, hair and rig generation remain unverified; asset import is not generation."
     },
     {
       "id": "G13",
@@ -120,14 +120,14 @@
     {
       "id": "G20",
       "title": "Final quality, stability and performance acceptance",
-      "score": 0,
-      "evidence": "Original two-shot studio sequence using a separately licensed clothed rigged human asset, technical frame/rig/MP4 and editable blend reopen test implemented; Blender CI 49000958386 queued. Subjective realism, physical GPU and production acceptance not verified."
+      "score": 1,
+      "evidence": "First actual technical original two-shot clothed human-asset studio benchmark passed 49000958386 (editable rig and animation, packed blend reopen, Cycles frames and MP4). Partial quality acceptance only; short imported idle clip, no subjective realism comparison, physical GPU benchmark or production/device stability. New animated optics and per-frame framing CI 49002987419 pending."
     }
   ],
-  "points": 19,
+  "points": 20,
   "max_points": 40,
-  "progress_percent": 47.5,
-  "remaining_score_percent": 52.5,
+  "progress_percent": 50,
+  "remaining_score_percent": 50,
   "fully_accepted_gates": 1,
   "gate_count": 20,
   "verified_runs": [
@@ -157,11 +157,15 @@
     48998571223,
     48998901120,
     48999009821,
-    48999015565
-  ],
-  "pending_runs": [
+    48999015565,
     49000958386,
     49000958272
+  ],
+  "pending_runs": [
+    49002938727,
+    49002938685,
+    49002987419,
+    49002987436
   ],
   "failed_runs": [
     48992379379
