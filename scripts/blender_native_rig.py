@@ -1,6 +1,6 @@
 """Restricted native weighted inline rig -> editable Blender armature, not baked mesh.
 Supports unit-scale bind joints, bind quaternions and quaternion/translation tracks, explicit
-normalized weights; rejects unsupported deformation instead of silently dropping it.
+normalized or native-style automatic weights; rejects unsupported deformation instead of silently dropping it.
 Run in Blender with -- SCENE NATIVE_XML_DIR OUTPUT.
 """
 import argparse
@@ -42,14 +42,39 @@ def sample(value,t,kind):
             return p.lerp(q,u) if kind=="vector" else p.slerp(q,u)
     return convert(keys[-1]["value"])
 
+def auto_weights(vertices,joints,rest,falloff):
+    # Match native automaticWeights: nearest four parent-to-joint segments.
+    if type(falloff) not in (int,float) or not math.isfinite(falloff) or not 1<=falloff<=8:
+        raise ValueError("Invalid automatic weight falloff")
+    if len(vertices)*len(joints)>5_000_000:raise ValueError("Automatic binding work budget exceeded")
+    segments=[]
+    for j,m in zip(joints,rest):
+        end=m.translation.copy();parent=j.get("parent",-1)
+        start=end if parent<0 else rest[parent].translation.copy()
+        segments.append((start,end))
+    result=[]
+    for vertex in vertices:
+        p=C@vector(vertex);rank=[]
+        for i,(a,b) in enumerate(segments):
+            d=b-a;length=d.length_squared
+            t=max(0.,min(1.,(p-a).dot(d)/length)) if length>1e-12 else 0.
+            rank.append(((p-a-t*d).length,i))
+        rank.sort();rank=rank[:4]
+        nearest=max(.0001,rank[0][0])
+        raw=[(nearest/max(.0001,d))**falloff for d,_ in rank];total=sum(raw)
+        result.append({"joints":[i for _,i in rank],"values":[v/total for v in raw]})
+    return result
+
 def build(doc):
     if len(doc["objects"])!=1:raise ValueError("Expected one native inline rig")
     ob=doc["objects"][0]
     if ob["type"]!="mesh" or set(ob)-{"type","name","vertices","faces","material","rig"}:raise ValueError("Unsupported native object fields")
     rig=ob["rig"]
-    if set(rig)!={"joints","weights"}:raise ValueError("Only explicit weights and basic joints supported")
-    joints=rig["joints"];weights=rig["weights"];vertices=ob["vertices"];faces=ob["faces"]
-    if not 1<=len(joints)<=128 or len(vertices)!=len(weights) or not 3<=len(vertices)<=100000:raise ValueError("Invalid rig size")
+    automatic=rig.get("autoWeights") is True and "weights" not in rig
+    if (automatic and not set(rig)<={"joints","autoWeights","weightFalloff"}) or (not automatic and set(rig)!={"joints","weights"}):
+        raise ValueError("Only basic joints with explicit or automatic weights supported")
+    joints=rig["joints"];weights=rig.get("weights");vertices=ob["vertices"];faces=ob["faces"]
+    if not 1<=len(joints)<=128 or not 3<=len(vertices)<=100000 or (not automatic and len(vertices)!=len(weights)):raise ValueError("Invalid rig size")
     if any(len(f)!=3 or any(type(i) is not int or not 0<=i<len(vertices) for i in f) for f in faces):raise ValueError("Invalid triangle")
     rest=[];binds=[];bind_rots=[];names=[]
     for i,j in enumerate(joints):
@@ -78,6 +103,7 @@ def build(doc):
     for i,name in enumerate(names):
         expected=rest[i];actual=arm.bones[name].matrix_local
         if max(abs(a-b) for row,other in zip(expected,actual) for a,b in zip(row,other))>1e-5:raise RuntimeError("Unexpected bone basis")
+    if automatic:weights=auto_weights(vertices,joints,rest,rig.get("weightFalloff",2))
     groups=[obj.vertex_groups.new(name=n) for n in names]
     for index,w in enumerate(weights):
         ids=w["joints"];values=w["values"]
@@ -137,5 +163,5 @@ def main():
     raw=source.read_bytes();scene,obj,arm,count=build(json.loads(raw));errors=check(scene,obj,count,xml)
     scene.frame_set(1);out.mkdir(parents=True);bpy.ops.wm.save_as_mainfile(filepath=str(out/"native-rig.blend"))
     if source.read_bytes()!=raw:raise RuntimeError("Source modified")
-    (out/"report.json").write_text(json.dumps({"schema":"fusion3d.native_rig_blender.v1","source_sha256":hashlib.sha256(raw).hexdigest(),"bone_count":len(arm.data.bones),"vertex_count":len(obj.data.vertices),"frame_count":count,"max_vertex_error":max(errors),"frame_errors":errors,"editable_armature":True,"sampled_frame_keys":True,"full_rig_transfer":False},indent=2))
+    (out/"report.json").write_text(json.dumps({"schema":"fusion3d.native_rig_blender.v1","source_sha256":hashlib.sha256(raw).hexdigest(),"bone_count":len(arm.data.bones),"vertex_count":len(obj.data.vertices),"frame_count":count,"max_vertex_error":max(errors),"frame_errors":errors,"editable_armature":True,"automatic_weights":json.loads(raw)["objects"][0]["rig"].get("autoWeights",False),"sampled_frame_keys":True,"full_rig_transfer":False},indent=2))
 if __name__=="__main__":main()
