@@ -4,17 +4,26 @@
 #include <numeric>
 #include <thread>
 #include <atomic>
+#include <memory>
+#include "fusion3d/texture.hpp"
 namespace fusion3d {
 inline V3 plus(V3 a,V3 b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
 inline V3 times(V3 a,float b){return {a.x*b,a.y*b,a.z*b};}
 inline V3 mul(V3 a,V3 b){return {a.x*b.x,a.y*b.y,a.z*b.z};}
 inline V3 reflect(V3 d,V3 n){return sub(d,times(n,2*dot(d,n)));}
 struct Ray{V3 origin,direction;};
-struct Surface{V3 albedo{.8f,.8f,.8f};float metallic=0,roughness=.5f;};
+struct Surface{V3 albedo{.8f,.8f,.8f};float metallic=0,roughness=.5f;std::shared_ptr<const Texture> colorMap,roughnessMap,metallicMap;};
 struct Sphere{V3 center;float radius;Surface material;};
-struct Triangle{V3 a,b,c;Surface material;};
+struct Triangle{V3 a,b,c;Surface material;std::array<std::array<float,2>,3> uv{};};
 struct RayHit{float t=1e30f;V3 normal{};Surface material{};};
 struct PointLight{V3 position{-3,5,-4};V3 power{65,62,55};};
+inline float srgbLinear(unsigned char b){float v=b/255.f;return v<=.04045f?v/12.92f:std::pow((v+.055f)/1.055f,2.4f);}
+inline Surface sampleSurface(Surface s,float u,float v){
+ if(s.colorMap){auto c=s.colorMap->sample(u,v);s.albedo=mul(s.albedo,{srgbLinear(c.r),srgbLinear(c.g),srgbLinear(c.b)});}
+ if(s.roughnessMap)s.roughness*=s.roughnessMap->sample(u,v).r/255.f;
+ if(s.metallicMap)s.metallic*=s.metallicMap->sample(u,v).r/255.f;
+ return s;
+}
 class RayWorld{
  struct Bounds {
   V3 lo{1e30f,1e30f,1e30f},hi{-1e30f,-1e30f,-1e30f};
@@ -57,7 +66,9 @@ class RayWorld{
    auto k=cross(v,e1);float b=dot(r.direction,k)/det;if(b<0||u+b>1)return false;
    float t=dot(e2,k)/det;if(t<.001f||t>=h.t)return false;
    auto raw=cross(e1,e2);if(dot(raw,raw)<1e-12f)return false;
-   auto n=unit(raw);h={t,dot(n,r.direction)>0?times(n,-1):n,q.material};return true;
+   auto n=unit(raw);float w=1-u-b;
+   auto surface=sampleSurface(q.material,w*q.uv[0][0]+u*q.uv[1][0]+b*q.uv[2][0],w*q.uv[0][1]+u*q.uv[1][1]+b*q.uv[2][1]);
+   h={t,dot(n,r.direction)>0?times(n,-1):n,std::move(surface)};return true;
  }
  bool traverse(int i,Ray r,RayHit& h)const{
   const auto& n=nodes[i];if(!n.bounds.intersects(r,h.t))return false;
@@ -74,7 +85,14 @@ public:
  std::vector<Triangle> triangles;
  PointLight light;
  void addMesh(const Mesh& mesh,const Transform& transform,Surface material){
-  for(auto f:mesh.faces)triangles.push_back({transformed(mesh.vertices.at(f[0]),transform),transformed(mesh.vertices.at(f[1]),transform),transformed(mesh.vertices.at(f[2]),transform),material});
+  bool textured=material.colorMap||material.roughnessMap||material.metallicMap;
+  if(textured&&mesh.uv.size()!=mesh.vertices.size())throw std::invalid_argument("Texture requires UVs");
+  if(textured)for(auto uv:mesh.uv)if(!std::isfinite(uv[0])||!std::isfinite(uv[1])||std::abs(uv[0])>1e6f||std::abs(uv[1])>1e6f)throw std::invalid_argument("Invalid texture UV");
+  for(auto f:mesh.faces){
+   Triangle q{transformed(mesh.vertices.at(f[0]),transform),transformed(mesh.vertices.at(f[1]),transform),transformed(mesh.vertices.at(f[2]),transform),material};
+   if(mesh.uv.size()==mesh.vertices.size())for(int i=0;i<3;i++)q.uv[i]=mesh.uv.at(f[i]);
+   triangles.push_back(std::move(q));
+  }
  }
  bool hit(Ray r,RayHit& h)const{
   bool found=false;
@@ -85,7 +103,8 @@ public:
    float t=(-b-std::sqrt(disc))/a;if(t<.001f)t=(-b+std::sqrt(disc))/a;
    if(t<.001f||t>=h.t)continue;
    auto n=times(sub(plus(r.origin,times(r.direction,t)),s.center),1/s.radius);
-   h={t,dot(n,r.direction)>0?times(n,-1):n,s.material};found=true;
+   float u=.5f+std::atan2(n.z,n.x)/6.2831853f,v=.5f+std::asin(std::clamp(n.y,-1.f,1.f))/3.14159265f;
+   h={t,dot(n,r.direction)>0?times(n,-1):n,sampleSurface(s.material,u,v)};found=true;
   }
   if(!nodes.empty()&&builtCount==triangles.size())found=traverse(0,r,h)||found;
   else for(const auto& q:triangles)found=triangleHit(q,r,h)||found;
