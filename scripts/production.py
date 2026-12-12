@@ -1,6 +1,5 @@
 """Compile an authored storyboard or local model scene into editable shots and one video."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -8,7 +7,7 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 import time
-from fusion_render import ROOT, export_project, integer
+from fusion_render import ROOT, export_project, integer, hash_file
 from production_audio import narration_clip, concatenate, sample_boundary, RATE, piper_identity
 from production_assets import snapshot
 from character_identity import check_shot
@@ -16,9 +15,6 @@ from world_registry import materialize as materialize_world
 from production_captions import caption_text,write_captions
 sys.path.insert(0,str(ROOT/"editor"))
 from ai_scene import compile_plan, generate_scene
-
-def hash_file(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source", cycles=None,
              width=320,height=240,fps=24,samples=8,model_endpoint=None,model_name="local",narration_voice="en-us",narration_rate=160,workers=1,scene_root=None,world_registry=None,pretrained_planner=False,piper_model=None):
