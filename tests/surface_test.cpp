@@ -16,5 +16,11 @@ int main(){
  auto material=documentMaterial(Json::parse(R"({"transmission":0.9,"ior":1.33,"smooth":true})"));
  if(std::abs(material.transmission-.9f)>1e-6f||std::abs(material.ior-1.33f)>1e-6f||!material.smooth)return 7;
  auto img=rayImage(world,CinematicCamera{},32,24,8,2);if(img.size()!=768)return 8;
+ auto doc=Json::parse(R"({"camera":{"position":[0,0,-5],"target":[0,0,0]},"objects":[],"environment":{"horizon":[1,0,0],"zenith":[0,0,1],"strength":{"keys":[{"time":0,"value":1},{"time":2,"value":3}]}}})");
+ auto frame=documentFrame(doc,1);
+ auto e=frame.world.environment({0,0,1});
+ if(std::abs(e.x-1)>1e-6f||std::abs(e.z-1)>1e-6f||e.y!=0)return 9;
+ auto rgb=rayImage(frame.world,frame.camera,16,16,2);
+ if(rgb.size()!=256||rgb[128].g!=0)return 10;
  return 0;
 }
