@@ -21,7 +21,9 @@ def hash_file(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source", cycles=None,
-             width=320,height=240,fps=24,samples=8,model_endpoint=None,model_name="local",narration_voice="en-us",narration_rate=160,workers=1,scene_root=None,world_registry=None):
+             width=320,height=240,fps=24,samples=8,model_endpoint=None,model_name="local",narration_voice="en-us",narration_rate=160,workers=1,scene_root=None,world_registry=None,pretrained_planner=False):
+    if pretrained_planner and model_endpoint:raise ValueError("Choose only one AI planner backend")
+    planner=None
     if type(workers) is not int or not 1<=workers<=4:raise ValueError("Workers must be 1–4")
     if workers>1 and backend!="cpu":raise ValueError("Parallel shot rendering currently supports CPU only; use one worker for GPU/Cycles")
     output=Path(output).resolve()
@@ -43,7 +45,7 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
             if total+frames>2400:raise ValueError("Storyboard exceeds frame budget")
             if sum(k in shot for k in ("plan","prompt","nativeScene","worldScene"))!=1:raise ValueError("Use exactly one plan, prompt, nativeScene or worldScene")
             folder=project/f"shot-{i:03d}";folder.mkdir()
-            native=None
+            native=None;model_record=None
             if "plan" in shot:
                 scene=compile_plan(shot["plan"]);origin="authored_plan"
             elif "nativeScene" in shot or "worldScene" in shot:
@@ -62,8 +64,18 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
                 if frames>integer(scene["render"],"frames",1,10000):raise ValueError("Shot exceeds native timeline")
                 if scene["render"].get("temporalSteps",1)>samples:raise ValueError("Production samples must cover native temporal steps")
             else:
-                if not model_endpoint:raise ValueError("Local model endpoint required for prompts")
-                scene=generate_scene(shot["prompt"],model_endpoint,model_name);origin="local_model_response"
+                if pretrained_planner:
+                    if planner is None:
+                        from local_scene_model import LocalPlanner
+                        planner=LocalPlanner()
+                    scene=planner.infer(shot["prompt"],folder/"model")
+                    model_record=json.loads((folder/"model/report.json").read_text())
+                    model_record["raw_response"]="model/raw-response.txt"
+                    model_record["original_scene"]="model/scene.json"
+                    origin="pretrained_local_model"
+                else:
+                    if not model_endpoint:raise ValueError("Local model endpoint or pretrained planner required for prompts")
+                    scene=generate_scene(shot["prompt"],model_endpoint,model_name);origin="local_model_response"
             scene["render"].update(cfg,frames=frames)
             # Original planner uses a one-second motion track; retime to visible shot duration.
             duration=max(1,frames-1)/fps
@@ -86,6 +98,7 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
             concat.append(f"file 'shot-{i:03d}/render/video.mp4'")
             records.append({"shot":i,"origin":origin,"first_frame":total,"frames":frames,
                             "scene":f"shot-{i:03d}/scene.json","scene_sha256":hash_file(path)})
+            if model_record is not None:records[-1]["model_inference"]=model_record
             if identities:records[-1]["character_identities"]=identities
             if native is not None:records[-1]["native_source"]=native
             if audio_enabled:
@@ -158,7 +171,7 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
         (project/"storyboard.json").write_text(json.dumps(shots,indent=2,allow_nan=False))
         (project/"production-report.json").write_text(json.dumps({"schema":"fusion3d.production.v1","backend":backend,"quality":quality,"fps":fps,
           "shots":records,"render_workers":active_workers,"render_tasks_overlapped":overlap,"render_elapsed_seconds":round(elapsed,3),"total_frames":total,"video":streams[0],"video_sha256":hash_file(final),
-          "editable_scenes_preserved":True,"character_identity_ledger":identity_ledger,"caption_count":len(cues),"captions_included":bool(cues),"caption_timing":"shot_boundaries","captions_sha256":hash_file(captions) if cues else None,"actual_model_inference_verified":False,"audio_included":audio_enabled,"narration_backend":"espeak-ng" if audio_enabled else None,"narration_sample_count":sample_boundary(total,fps) if audio_enabled else 0},indent=2))
+          "editable_scenes_preserved":True,"character_identity_ledger":identity_ledger,"caption_count":len(cues),"captions_included":bool(cues),"caption_timing":"shot_boundaries","captions_sha256":hash_file(captions) if cues else None,"actual_model_inference_verified":any(s["origin"]=="pretrained_local_model" for s in records),"audio_included":audio_enabled,"narration_backend":"espeak-ng" if audio_enabled else None,"narration_sample_count":sample_boundary(total,fps) if audio_enabled else 0},indent=2))
         if output.exists():raise FileExistsError("Output exists")
         project.rename(output)
     return output/"video.mp4"
@@ -172,6 +185,7 @@ if __name__=="__main__":
     p.add_argument("--cycles")
     p.add_argument("--width",type=int,default=320);p.add_argument("--height",type=int,default=240)
     p.add_argument("--fps",type=int,default=24);p.add_argument("--samples",type=int,default=8)
+    p.add_argument("--pretrained-planner",action="store_true",help="Run pinned local CPU model for prompt shots")
     p.add_argument("--model-endpoint");p.add_argument("--model-name",default="local")
     p.add_argument("--narration-voice",default="en-us");p.add_argument("--narration-rate",type=int,default=160)
     p.add_argument("--workers",type=int,default=1,help="Independent CPU shot renders, 1–4")
@@ -179,4 +193,4 @@ if __name__=="__main__":
     a=p.parse_args()
     source=Path(a.storyboard)
     if source.stat().st_size>1024*1024:raise ValueError("Storyboard too large")
-    print(assemble(json.loads(source.read_text()),a.output,a.build,a.backend,a.quality,a.cycles,a.width,a.height,a.fps,a.samples,a.model_endpoint,a.model_name,a.narration_voice,a.narration_rate,a.workers,source.resolve().parent,a.world_registry))
+    print(assemble(json.loads(source.read_text()),a.output,a.build,a.backend,a.quality,a.cycles,a.width,a.height,a.fps,a.samples,a.model_endpoint,a.model_name,a.narration_voice,a.narration_rate,a.workers,source.resolve().parent,a.world_registry,a.pretrained_planner))
