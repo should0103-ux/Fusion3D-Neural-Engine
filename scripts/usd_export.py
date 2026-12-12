@@ -1,0 +1,102 @@
+"""Export evaluated native geometry and camera via OpenUSD (initial limited interchange)."""
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+
+def floats(s,n=None):
+    result=[float(v) for v in s.split()]
+    if (n is not None and len(result)!=n) or not all(math.isfinite(v) for v in result):raise ValueError("Invalid numeric data")
+    return result
+
+def read_frame(path):
+    root=ET.parse(path).getroot()
+    if root.tag!="cycles":raise ValueError("Unexpected XML")
+    camera=root.find("transform/camera")
+    matrix=floats(root.find("transform").get("matrix"),16)
+    groups={}
+    shaders={s.get("name"):s.find("principled_bsdf").attrib for s in root.findall("shader")}
+    for item in root.findall("state"):
+        name=item.get("shader");mesh=item.find("mesh")
+        if name in groups or name not in shaders or mesh is None:raise ValueError("Unsupported group")
+        points=floats(mesh.get("P"));indices=list(map(int,mesh.get("verts").split()))
+        counts=list(map(int,mesh.get("nverts").split()))
+        if len(points)%3 or sum(counts)!=len(indices) or not counts or any(n!=3 for n in counts) or min(indices)<0 or max(indices)>=len(points)//3:raise ValueError("Invalid geometry")
+        # Native +Z-forward coordinate convention -> USD right-handed world.
+        p=[(points[i],points[i+1],-points[i+2]) for i in range(0,len(points),3)]
+        idx=[v for i in range(0,len(indices),3) for v in (indices[i],indices[i+2],indices[i+1])]
+        groups[name]=(p,idx,counts,shaders[name])
+    return camera.attrib,matrix,groups
+
+def export(scene,output,renderer,first=0,last=0):
+    from pxr import Usd,UsdGeom,UsdShade,Gf,Vt,Sdf
+    scene=Path(scene).resolve(strict=True);output=Path(output).resolve()
+    renderer=Path(renderer).resolve(strict=True)
+    if output.exists() or output.suffix not in (".usd",".usda"):raise ValueError("Choose new .usd or .usda output")
+    settings=json.loads(scene.read_text())["render"]
+    if not 0<=first<=last<settings["frames"] or last-first>=120:raise ValueError("Invalid range")
+    digest=hashlib.sha256(scene.read_bytes()).hexdigest()
+    with tempfile.TemporaryDirectory(prefix="fusion-usd-") as t:
+        tmp=Path(t)
+        subprocess.run([str(renderer),"--cycles-xml",str(scene),str(tmp),str(first),str(last)],check=True,timeout=600)
+        stage=Usd.Stage.CreateInMemory()
+        UsdGeom.SetStageUpAxis(stage,UsdGeom.Tokens.y)
+        UsdGeom.SetStageMetersPerUnit(stage,1.0)
+        stage.SetStartTimeCode(first);stage.SetEndTimeCode(last)
+        stage.SetTimeCodesPerSecond(settings["fps"]);stage.SetFramesPerSecond(settings["fps"])
+        root=UsdGeom.Xform.Define(stage,"/Fusion3D");stage.SetDefaultPrim(root.GetPrim())
+        cam=UsdGeom.Camera.Define(stage,"/Fusion3D/Camera")
+        camera_op=cam.AddTransformOp()
+        reference=None
+        objects={}
+        for frame in range(first,last+1):
+            c,m,groups=read_frame(tmp/f"frame{frame:05d}.xml")
+            time=Usd.TimeCode(frame)
+            signatures={name:(tuple(idx),tuple(counts),len(p)) for name,(p,idx,counts,mat) in groups.items()}
+            if reference is None:reference=signatures
+            elif signatures!=reference:raise ValueError("Changing topology or group structure not supported")
+            # Matrix rows are local right, up, forward, position; USD camera faces -Z.
+            rows=[(m[0],m[1],-m[2],0),(m[4],m[5],-m[6],0),(-m[8],-m[9],m[10],0),(m[12],m[13],-m[14],1)]
+            camera_op.Set(Gf.Matrix4d(*[v for row in rows for v in row]),time)
+            w,h=int(c["width"]),int(c["height"])
+            aspect=w/h
+            focal=36/(2*math.tan(float(c["fov"])/2))
+            cam.GetFocalLengthAttr().Set(focal,time)
+            cam.GetHorizontalApertureAttr().Set(36 if aspect>=1 else 36*aspect,time)
+            cam.GetVerticalApertureAttr().Set(36/aspect if aspect>=1 else 36,time)
+            cam.GetFocusDistanceAttr().Set(float(c["focaldistance"]),time)
+            for name,(points,idx,counts,mat) in groups.items():
+                if name not in objects:
+                    mesh=UsdGeom.Mesh.Define(stage,"/Fusion3D/"+name)
+                    mesh.GetSubdivisionSchemeAttr().Set(UsdGeom.Tokens.none)
+                    mesh.GetFaceVertexIndicesAttr().Set(Vt.IntArray(idx))
+                    mesh.GetFaceVertexCountsAttr().Set(Vt.IntArray(counts))
+                    material=UsdShade.Material.Define(stage,"/Fusion3D/Materials/"+name)
+                    shader=UsdShade.Shader.Define(stage,str(material.GetPath())+"/Surface")
+                    shader.CreateIdAttr("UsdPreviewSurface")
+                    material.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(),"surface")
+                    UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(material)
+                    objects[name]=(mesh,shader)
+                mesh,shader=objects[name]
+                data=Vt.Vec3fArray([Gf.Vec3f(*v) for v in points])
+                mesh.GetPointsAttr().Set(data,time)
+                mesh.GetExtentAttr().Set(UsdGeom.PointBased.ComputeExtent(data),time)
+                for target,source in (("diffuseColor","base_color"),("emissiveColor","emission_color")):
+                    shader.CreateInput(target,Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*floats(mat[source],3)),time)
+                for key in ("metallic","roughness","ior"):
+                    shader.CreateInput(key,Sdf.ValueTypeNames.Float).Set(float(mat[key]),time)
+                if float(mat["transmission_weight"])!=0:raise ValueError("USD preview transmission is not equivalent")
+        if hashlib.sha256(scene.read_bytes()).hexdigest()!=digest:raise RuntimeError("Source changed")
+        output.parent.mkdir(parents=True,exist_ok=True)
+        if not stage.GetRootLayer().Export(str(output)):raise RuntimeError("USD write failed")
+    return output
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("scene");p.add_argument("output");p.add_argument("--renderer",default="build/FusionDocumentRender")
+    p.add_argument("--first",type=int,default=0);p.add_argument("--last",type=int,default=0)
+    a=p.parse_args();print(export(a.scene,a.output,a.renderer,a.first,a.last))

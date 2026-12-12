@@ -19,7 +19,7 @@ jobs:
       - name: Install native and standalone renderer prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git-lfs ninja-build cmake libvulkan-dev libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev ffmpeg python3-pil libtbb-dev libopenimageio-dev libpugixml-dev libfmt-dev libopenexr-dev libimath-dev zlib1g-dev
+          sudo apt-get install -y build-essential git-lfs ninja-build cmake libvulkan-dev libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev ffmpeg python3-pil libtbb-dev libopenimageio-dev openimageio-tools libpugixml-dev libfmt-dev libopenexr-dev libimath-dev zlib1g-dev
       - name: Build Fusion3D scene bridge
         run: |
           cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DCMAKE_BUILD_TYPE=Release
@@ -33,6 +33,7 @@ jobs:
           git -C upstream-cycles rev-parse HEAD
       - name: Build standalone CPU Cycles without Blender application
         run: |
+          test -x /usr/bin/iconvert
           cmake -S upstream-cycles -B cycles-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/cycles-install" -DWITH_LIBS_PRECOMPILED=OFF -DWITH_CYCLES_ALEMBIC=OFF -DWITH_CYCLES_EMBREE=OFF -DWITH_CYCLES_OPENIMAGEDENOISE=OFF -DWITH_CYCLES_OPENSUBDIV=OFF -DWITH_CYCLES_OPENVDB=OFF -DWITH_CYCLES_NANOVDB=OFF -DWITH_CYCLES_OSL=OFF -DWITH_CYCLES_USD=OFF -DWITH_CYCLES_HYDRA_RENDER_DELEGATE=OFF -DWITH_CYCLES_DEVICE_CUDA=OFF -DWITH_CYCLES_DEVICE_OPTIX=OFF -DWITH_CYCLES_DEVICE_HIP=OFF -DWITH_CYCLES_DEVICE_ONEAPI=OFF -DWITH_CYCLES_NATIVE_ONLY=ON -DWITH_CYCLES_PUGIXML=ON
           cmake --build cycles-build --target install -j 2
           cycles-install/cycles --version
