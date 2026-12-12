@@ -1,5 +1,10 @@
 import unittest
-from fusion_render import settings
+from fusion_render import settings, storage_budget, require_storage, hash_file
+from unittest.mock import patch
+from pathlib import Path
+import tempfile
+import hashlib
+import shutil
 class RenderSettingsTest(unittest.TestCase):
     def test_quick(self):
         doc={"render":{"width":1080,"height":1920,"fps":30,"frames":100,"samples":64,"temporalSteps":16}}
@@ -20,4 +25,17 @@ class RenderSettingsTest(unittest.TestCase):
         doc["render"].update(frames=12,shutter=.5,temporalSteps=2)
         with self.assertRaises(ValueError):settings(doc,"cycles","source")
         with self.assertRaises(ValueError):settings(doc,"invalid","source")
+    def test_storage_preflight(self):
+        r={"width":192,"height":128,"frames":12}
+        cpu=storage_budget(r,"cpu")
+        self.assertGreaterEqual(cpu,192*128*12*3)
+        self.assertGreater(storage_budget(r,"cycles"),cpu)
+        with patch("fusion_render.shutil.disk_usage",return_value=shutil._ntuple_diskusage(cpu*2,cpu+1,cpu-1)):
+            with self.assertRaisesRegex(OSError,"Insufficient render storage"):require_storage(r,"cpu",".")
+        with patch("fusion_render.shutil.disk_usage",return_value=shutil._ntuple_diskusage(cpu*2,cpu,cpu)):
+            self.assertEqual(require_storage(r,"cpu","."),cpu)
+    def test_streaming_hash(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"data";p.write_bytes(b"fusion"*200000)
+            self.assertEqual(hash_file(p),hashlib.sha256(p.read_bytes()).hexdigest())
 if __name__=="__main__":unittest.main()
