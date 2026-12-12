@@ -1,4 +1,4 @@
-import {clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear} from "./scene.mjs";
+import {clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera} from "./scene.mjs";
 const el=id=>document.getElementById(id),canvas=el("preview"),ctx=canvas.getContext("2d");
 let scene=defaultScene(),selected=0,playing=false,start=0,handle=0;
 const time=()=>Number(el("time").value), duration=()=>Math.max(0,(scene.render.frames-1)/scene.render.fps);
@@ -7,10 +7,10 @@ const message=t=>el("message").textContent=t;
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=a=>{let l=Math.hypot(...a);return l>1e-8?a.map(x=>x/l):[0,0,0];};
 function draw(){
- const w=canvas.width,h=canvas.height,t=sceneTime(),c=scene.camera;
+ const w=canvas.width,h=canvas.height,t=sceneTime(),{camera:c,time:ct}=activeCamera(scene,t);
  ctx.fillStyle="#252f42";ctx.fillRect(0,0,w,h);
- const eye=sample(c.position,t,[0,1,-5]),target=sample(c.target,t,[0,0,0]),forward=unit(sub(target,eye)),right=unit(cross([0,1,0],forward)),up=cross(forward,right);
- const focal=h/2/Math.tan(sample(c.fov,t,55)*Math.PI/360);
+ const eye=sample(c.position,ct,[0,1,-5]),target=sample(c.target,ct,[0,0,0]),forward=unit(sub(target,eye)),right=unit(cross([0,1,0],forward)),up=cross(forward,right);
+ const focal=h/2/Math.tan(sample(c.fov,ct,55)*Math.PI/360);
  function project(p){let q=sub(p,eye),z=dot(q,forward);return z>.05?[w/2+focal*dot(q,right)/z,h/2-focal*dot(q,up)/z,z]:null;}
  const items=[];
  for(let i=0;i<scene.objects.length;i++){
@@ -31,7 +31,7 @@ function draw(){
 function setVec(id,v){[...el(id).querySelectorAll("input")].forEach((e,i)=>e.value=Number(v[i]).toFixed(3));}
 function readVec(id){const v=[...el(id).querySelectorAll("input")].map(e=>Number(e.value));if(v.some(x=>!Number.isFinite(x)))throw Error("Invalid vector");return v;}
 function sync(){
- const t=sceneTime(),ob=current(),mat=ob?.material??{};
+ const t=sceneTime(),ob=current(),mat=ob?.material??{},{camera:cam,time:ct}=activeCamera(scene,t);
  el("time").max=duration();el("timeLabel").textContent=time().toFixed(2)+" s";
  el("objects").replaceChildren(...scene.objects.map((o,i)=>new Option(o.name??o.type+" "+(i+1),i)));el("objects").value=String(selected);
  setVec("position",sample(ob?.position,t,[0,0,0]));el("radius").value=ob?.radius??1;el("radius").disabled=ob?.type!=="sphere";
@@ -39,8 +39,8 @@ function sync(){
  el("metal").value=sample(mat.metallic,t,0);el("rough").value=sample(mat.roughness,t,.5);
  for(const id of ["color","metal","rough","remove"])el(id).disabled=!ob;
  el("position").querySelectorAll("input").forEach(e=>e.disabled=!ob||ob.type==="quad");
- setVec("camera",sample(scene.camera.position,t,[0,1,-5]));
- el("fov").value=sample(scene.camera.fov,t,55);el("focus").value=sample(scene.camera.focusDistance,t,5);el("aperture").value=sample(scene.camera.apertureRadius,t,0);
+ setVec("camera",sample(cam.position,ct,[0,1,-5]));
+ el("fov").value=sample(cam.fov,ct,55);el("focus").value=sample(cam.focusDistance,ct,5);el("aperture").value=sample(cam.apertureRadius,ct,0);
  for(const id of ["width","height","fps","frames","samples"])el(id).value=scene.render[id];
  draw();
 }
@@ -55,8 +55,9 @@ el("radius").onchange=action(()=>{if(current()?.type==="sphere")current().radius
 for(const [id,k,def,read] of [["color","albedo",[.8,.8,.8],()=>hexLinear(el("color").value)],["metal","metallic",0,()=>number("metal",0,1)],["rough","roughness",.5,()=>number("rough",0,1)]]){
  el(id).onchange=action(()=>{if(current()){current().material??={};track(current().material,k,read(),def);}});
 }
-el("camera").onchange=action(()=>track(scene.camera,"position",readVec("camera"),[0,1,-5]));
-for(const [id,key,min,max,def] of [["fov","fov",10,120,55],["focus","focusDistance",.01,10000,5],["aperture","apertureRadius",0,10,0]])el(id).onchange=action(()=>track(scene.camera,key,number(id,min,max),def));
+function cameraTrack(key,value,fallback){const {camera,time}=activeCamera(scene,sceneTime());camera[key]=setTrack(camera[key],time,value,el("key").checked,fallback);}
+el("camera").onchange=action(()=>cameraTrack("position",readVec("camera"),[0,1,-5]));
+for(const [id,key,min,max,def] of [["fov","fov",10,120,55],["focus","focusDistance",.01,10000,5],["aperture","apertureRadius",0,10,0]])el(id).onchange=action(()=>cameraTrack(key,number(id,min,max),def));
 for(const [id,min,max] of [["width",1,4096],["height",1,4096],["fps",1,120],["frames",1,10000],["samples",1,1024]])el(id).onchange=action(()=>{scene.render[id]=Math.round(number(id,min,max));});
 el("time").oninput=sync;
 function stop(){playing=false;cancelAnimationFrame(handle);el("play").textContent="Play";}
