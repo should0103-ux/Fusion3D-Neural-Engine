@@ -26,7 +26,7 @@ def scalar(v):
     return float(v)
 
 def sample(value,t,kind):
-    convert={"vector":vector,"quat":quat,"scalar":scalar}[kind]
+    convert={"vector":vector,"quaternion":quat,"scalar":scalar}[kind]
     if isinstance(value,list) or type(value) in (int,float):return convert(value)
     if set(value)!={"keys"}:raise ValueError("Unsupported track")
     keys=value["keys"]
