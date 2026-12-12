@@ -2,6 +2,7 @@
 #include "fusion3d/pathtrace.hpp"
 #include <nlohmann/json.hpp>
 #include <functional>
+#include "fusion3d/rig.hpp"
 namespace fusion3d {
 using Json=nlohmann::json;
 inline float scalar(const Json& value){
@@ -37,6 +38,70 @@ inline Surface documentMaterial(const Json& j,float time=0){
  if(s.metallic<0||s.metallic>1||s.roughness<0||s.roughness>1||s.albedo.x<0||s.albedo.y<0||s.albedo.z<0||s.albedo.x>1||s.albedo.y>1||s.albedo.z>1)throw std::invalid_argument("Material values must be in [0,1]");
  return s;
 }
+inline glm::vec3 glmVector(V3 v){return {v.x,v.y,v.z};}
+inline glm::mat4 bindMatrix(const Json& j){
+ if(!j.is_array()||j.size()!=16)throw std::invalid_argument("Expected 16 inverse bind values, column-major");
+ glm::mat4 m(1);
+ for(int c=0;c<4;c++)for(int r=0;r<4;r++)m[c][r]=scalar(j[c*4+r]);
+ return m;
+}
+inline Mesh documentDeform(const Mesh& base,const Json& obj,float time){
+ Mesh mesh=base;
+ if(obj.contains("morphs")){
+  std::vector<MorphTarget> targets;
+  for(const auto& j:obj.at("morphs")){
+   MorphTarget t;t.weight=animatedScalar(j.at("weight"),time);
+   for(const auto& v:j.at("delta"))t.delta.push_back(vector3(v));
+   targets.push_back(std::move(t));
+  }
+  mesh=morphMesh(mesh,targets);
+ }
+ if(obj.contains("rig")){
+  const auto& rig=obj.at("rig");std::vector<Joint> joints,rest;
+  for(const auto& j:rig.at("joints")){
+   Joint bind;bind.parent=j.value("parent",-1);
+   bind.translation=glmVector(vector3(j.value("bindTranslation",Json::array({0,0,0}))));
+   bind.rotation=glm::quat(glmVector(vector3(j.value("bindRotation",Json::array({0,0,0})))));
+   bind.scale=glmVector(vector3(j.value("bindScale",Json::array({1,1,1}))));
+   rest.push_back(bind);
+   Joint pose=bind;
+   if(j.contains("translation"))pose.translation=glmVector(animatedVector(j.at("translation"),time));
+   if(j.contains("rotation"))pose.rotation=glm::quat(glmVector(animatedVector(j.at("rotation"),time)));
+   if(j.contains("scale"))pose.scale=glmVector(animatedVector(j.at("scale"),time));
+   joints.push_back(pose);
+  }
+  auto bindWorld=jointMatrices(rest);
+  for(size_t i=0;i<joints.size();i++){
+   if(std::abs(glm::determinant(bindWorld[i]))<1e-8f)throw std::invalid_argument("Singular bind transform");
+   const auto& j=rig.at("joints")[i];
+   joints[i].inverseBind=j.contains("inverseBind")?bindMatrix(j.at("inverseBind")):glm::inverse(bindWorld[i]);
+  }
+  std::vector<Weights> weights;
+  for(const auto& j:rig.at("weights")){
+   const auto& ids=j.at("joints");const auto& values=j.at("values");
+   if(!ids.is_array()||!values.is_array()||ids.empty()||ids.size()>4||ids.size()!=values.size())throw std::invalid_argument("Expected 1–4 skin influences");
+   Weights w;w.weight.fill(0);
+   for(size_t i=0;i<ids.size();i++){
+    int id=ids[i].get<int>();if(id<0||size_t(id)>=joints.size())throw std::invalid_argument("Unknown joint");
+    w.joints[i]=unsigned(id);w.weight[i]=scalar(values[i]);
+   }
+   weights.push_back(w);
+  }
+  mesh=skinMesh(mesh,weights,jointMatrices(joints));
+ }
+ return mesh;
+}
+inline Mesh documentInlineMesh(const Json& obj){
+ Mesh m;for(const auto& v:obj.at("vertices"))m.vertices.push_back(vector3(v));
+ for(const auto& f:obj.at("faces")){
+  if(!f.is_array()||f.size()!=3)throw std::invalid_argument("Expected triangle");
+  std::array<size_t,3> ids{};
+  for(size_t i=0;i<3;i++){auto index=f[i].get<long long>();if(index<0||size_t(index)>=m.vertices.size())throw std::invalid_argument("Face index");ids[i]=size_t(index);}
+  m.faces.push_back(ids);
+ }
+ if(m.vertices.empty()||m.faces.empty())throw std::invalid_argument("Empty inline mesh");
+ return m;
+}
 struct DocumentFrame{RayWorld world;CinematicCamera camera;};
 struct DocumentMeshPart{Mesh mesh;V3 albedo{.8f,.8f,.8f};};
 using MeshResolver=std::function<const std::vector<DocumentMeshPart>&(const std::string&)>;
@@ -52,13 +117,20 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
    float r=scalar(obj.at("radius"));if(!(r>0))throw std::invalid_argument("Radius must be positive");
    frame.world.spheres.push_back({animatedVector(obj.at("position"),time),r,material});
   }else if(kind=="mesh"){
-   if(!resolve)throw std::invalid_argument("No asset resolver");
+
    Transform transform;
    auto p=animatedVector(obj.value("position",Json::array({0,0,0})),time),r=animatedVector(obj.value("rotation",Json::array({0,0,0})),time),s=animatedVector(obj.value("scale",Json::array({1,1,1})),time);
    transform.position={p.x,p.y,p.z};transform.rotation={r.x,r.y,r.z};transform.scale={s.x,s.y,s.z};
-   for(const auto& part:resolve(obj.at("asset").get<std::string>())){
+   if(obj.contains("vertices")){
+    frame.world.addMesh(documentDeform(documentInlineMesh(obj),obj,time),transform,material);
+    continue;
+   }
+   if(!resolve)throw std::invalid_argument("No asset resolver");
+   const auto& parts=resolve(obj.at("asset").get<std::string>());
+   if(parts.size()!=1&&(obj.contains("rig")||obj.contains("morphs")))throw std::invalid_argument("Explicit rig requires a single mesh part");
+   for(const auto& part:parts){
     auto surface=material;if(!obj.contains("material")||!obj.at("material").contains("albedo"))surface.albedo=part.albedo;
-    frame.world.addMesh(part.mesh,transform,surface);
+    frame.world.addMesh(documentDeform(part.mesh,obj,time),transform,surface);
    }
   }else if(kind=="quad"){
    const auto& v=obj.at("vertices");if(v.size()!=4)throw std::invalid_argument("Quad needs four vertices");
