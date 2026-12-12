@@ -11,6 +11,7 @@ on:
       - 'assets/scenes/native-rig-transfer.json'
       - 'assets/scenes/native-rig-rotated-bind.json'
       - 'assets/scenes/native-rig-auto-bind.json'
+      - 'assets/scenes/native-rig-morph-transfer.json'
       - 'scripts/humanoid_auto_transfer_fixture.py'
       - 'scripts/humanoid_bind.py'
       - 'scripts/humanoid_fixture.py'
@@ -92,6 +93,11 @@ jobs:
           build/FusionDocumentRender --cycles-xml humanoid-auto.json humanoid-auto-xml 0 8
           blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_native_rig.py -- humanoid-auto.json humanoid-auto-xml humanoid-auto-transfer
           blender-4.5.3-linux-x64/blender -b humanoid-auto-transfer/native-rig.blend --python-exit-code 1 --python-expr "import bpy; a=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE'); assert len(a.data.bones)==19; m=next(o for o in bpy.context.scene.objects if o.type=='MESH'); assert len(m.vertex_groups)==19; assert all(abs(sum(g.weight for g in v.groups)-1)<1e-5 for v in m.data.vertices)"
+      - name: Verify editable shape keys and combined native skin deformation
+        run: |
+          build/FusionDocumentRender --cycles-xml assets/scenes/native-rig-morph-transfer.json native-morph-xml 0 8
+          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_native_rig.py -- assets/scenes/native-rig-morph-transfer.json native-morph-xml native-morph-transfer
+          blender-4.5.3-linux-x64/blender -b native-morph-transfer/native-rig.blend --python-exit-code 1 --python-expr "import bpy; m=next(o for o in bpy.context.scene.objects if o.type=='MESH'); k=m.data.shape_keys; assert set(k.key_blocks.keys())=={'Basis','Expression_A','Expression_B'}; assert k.animation_data.action; s=bpy.context.scene; s.frame_set(5); assert abs(k.key_blocks['Expression_A'].value-.8)<1e-5; assert abs(k.key_blocks['Expression_B'].value-.6)<1e-5; s.frame_set(9); assert abs(k.key_blocks['Expression_A'].value+.25)<1e-5"
       - name: Install video encoder
         run: sudo apt-get install -y ffmpeg espeak-ng
       - name: Download separately licensed clothed character
@@ -125,6 +131,7 @@ jobs:
             native-rotated-transfer/
             native-auto-transfer/
             humanoid-auto-transfer/
+            native-morph-transfer/
             character-studio/
             character-extended/report.json
             character-extended/character.blend
