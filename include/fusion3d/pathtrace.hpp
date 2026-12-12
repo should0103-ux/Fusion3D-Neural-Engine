@@ -104,6 +104,17 @@ public:
  std::vector<Triangle> triangles;
  PointLight light;
  std::vector<PointLight> additionalLights;
+ V3 environmentHorizon{.28f,.30f,.34f},environmentZenith{.55f,.72f,1.f};
+ float environmentStrength=1.f,environmentRotation=0.f;
+ std::shared_ptr<const Texture> environmentMap;
+ V3 environment(V3 direction)const{
+  if(environmentMap){float u=.5f+std::atan2(direction.z,direction.x)/6.2831853f+environmentRotation/6.2831853f;
+   float v=.5f+std::asin(std::clamp(direction.y,-1.f,1.f))/3.14159265f;
+   auto c=environmentMap->sample(u,std::clamp(v,.000001f,.999999f));return times({srgbLinear(c.r),srgbLinear(c.g),srgbLinear(c.b)},environmentStrength);
+  }
+  float t=std::clamp(direction.y*.5f+.5f,0.f,1.f);
+  return times(plus(times(environmentHorizon,1-t),times(environmentZenith,t)),environmentStrength);
+ }
  void addMesh(const Mesh& mesh,const Transform& transform,Surface material){
   bool textured=material.colorMap||material.roughnessMap||material.metallicMap||material.normalMap;
   if(textured&&mesh.uv.size()!=mesh.vertices.size())throw std::invalid_argument("Texture requires UVs");
@@ -165,7 +176,7 @@ inline float dielectricFresnel(float cosine,float eta){
 }
 inline V3 trace(const RayWorld& world,Ray r,int depth,std::mt19937& rng){
  if(depth<=0)return {};
- RayHit h;if(!world.hit(r,h))return sky(r.direction);
+ RayHit h;if(!world.hit(r,h))return world.environment(r.direction);
  auto p=plus(r.origin,times(r.direction,h.t)),o=plus(p,times(h.geometricNormal,.002f));
  auto m=h.material;float metal=std::clamp(m.metallic,0.f,1.f),rough=std::clamp(m.roughness,0.f,1.f);
  if(m.transmission>0&&metal<1&&random01(rng)<m.transmission*(1-metal)){
