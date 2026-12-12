@@ -100,3 +100,6 @@ Actual Chromium editor, editable weighted/rotated native skeleton transfer and n
 
 ### Editable morphs and auto-binding
 Actual synthetic 19-joint automatic weight parity and Blender reopen passed. Native morph deltas now transfer as relative Blender shape keys before skinning, with scalar animation sampled per frame (weight range -10 to 10); combined parity acceptance pending. Browser editor supports existing inline morph weights, keyframes and pre-rig morph preview, not automatic facial shape creation. Browser CI pending. USD PNG import packed the image, but rendered color test failed grayscale; defaults and diagnostic retry pending. No full texture fidelity claim.
+
+### Optional parametric character backend
+The installed MPFB adapter targets version 2.0.17 with separately installed system assets. It requires clothing, hair, eyes, skin, editable rig and animation before saving a dressed adult character and rendering three frames. Dedicated CI 49006883646 is in progress; no verified generation result yet. Browser morph editing passed 49005584018. USD texture render remains unresolved; global clipping regression reverted and texture-only diagnostic retry queued. No full fidelity or final quality claim.
