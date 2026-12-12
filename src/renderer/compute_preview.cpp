@@ -37,7 +37,7 @@ int main(int argc,char** argv){
 #ifdef FUSION_DOCUMENT_ASSIMP
    for(auto& part:importAsset(p.string())){
     auto c=part.material.color;
-    parts.push_back({std::move(part.mesh),{c.r/255.f,c.g/255.f,c.b/255.f}});
+    parts.push_back({std::move(part.mesh),part.baseColor.value_or(V3{c.r/255.f,c.g/255.f,c.b/255.f}),part.metallic,part.roughness,part.emission});
    }
 #else
    if(p.extension()!=".obj")throw std::invalid_argument("This build supports OBJ only");
@@ -54,7 +54,7 @@ int main(int argc,char** argv){
    if(!asset)asset=std::make_unique<AnimatedAsset>(path.string());
    std::vector<DocumentMeshPart> parts;
    for(auto& part:asset->sample(clip,seconds,loop)){
-    auto c=part.material.color;parts.push_back({std::move(part.mesh),{c.r/255.f,c.g/255.f,c.b/255.f}});
+    auto c=part.material.color;parts.push_back({std::move(part.mesh),part.baseColor.value_or(V3{c.r/255.f,c.g/255.f,c.b/255.f}),part.metallic,part.roughness,part.emission});
    }
    return parts;
   };

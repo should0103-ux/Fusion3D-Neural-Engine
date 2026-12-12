@@ -5,8 +5,9 @@
 #include <assimp/postprocess.h>
 #include <assimp/material.h>
 #include <string>
+#include <optional>
 namespace fusion3d {
-struct ImportedPart {std::string name;Mesh mesh;Material material;};
+struct ImportedPart {std::string name;Mesh mesh;Material material;std::optional<V3> baseColor,emission;std::optional<float> metallic,roughness;};
 using ImportedAsset=std::vector<ImportedPart>;
 inline ImportedAsset convertAsset(const aiScene* scene){
  if(!scene||!scene->HasMeshes())throw std::runtime_error("Asset has no meshes");
@@ -23,7 +24,14 @@ inline ImportedAsset convertAsset(const aiScene* scene){
    if(aiGetMaterialColor(mat,AI_MATKEY_BASE_COLOR,&color)==AI_SUCCESS||aiGetMaterialColor(mat,AI_MATKEY_COLOR_DIFFUSE,&color)==AI_SUCCESS){
     auto channel=[](float x){return static_cast<unsigned char>(255*std::clamp(std::isfinite(x)?x:0.f,0.f,1.f));};
     p.material.color={channel(color.r),channel(color.g),channel(color.b)};
+    auto linear=[](float x){return std::clamp(std::isfinite(x)?x:0.f,0.f,1.f);};
+    p.baseColor=V3{linear(color.r),linear(color.g),linear(color.b)};
    }
+   ai_real factor;
+   if(mat->Get(AI_MATKEY_METALLIC_FACTOR,factor)==AI_SUCCESS&&std::isfinite(factor))p.metallic=std::clamp(float(factor),0.f,1.f);
+   if(mat->Get(AI_MATKEY_ROUGHNESS_FACTOR,factor)==AI_SUCCESS&&std::isfinite(factor))p.roughness=std::clamp(float(factor),0.f,1.f);
+   if(aiGetMaterialColor(mat,AI_MATKEY_COLOR_EMISSIVE,&color)==AI_SUCCESS&&std::isfinite(color.r)&&std::isfinite(color.g)&&std::isfinite(color.b))
+    p.emission=V3{std::max(0.f,float(color.r)),std::max(0.f,float(color.g)),std::max(0.f,float(color.b))};
   }
   out.push_back(std::move(p));
  }

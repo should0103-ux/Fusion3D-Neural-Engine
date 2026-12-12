@@ -15,7 +15,7 @@ def animated_glb():
     doc={"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],
          "nodes":[{"name":"MovingPanel","mesh":0}],
          "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0}]}],
-         "materials":[{"pbrMetallicRoughness":{"baseColorFactor":[.2,.7,.9,1],"metallicFactor":0,"roughnessFactor":.5}}],
+         "materials":[{"pbrMetallicRoughness":{"baseColorFactor":[.2,.7,.9,1],"metallicFactor":.35,"roughnessFactor":.23},"emissiveFactor":[.04,.12,.18]}],
          "buffers":[{"byteLength":len(data)}],
          "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36,"target":34962},{"buffer":0,"byteOffset":36,"byteLength":8},{"buffer":0,"byteOffset":44,"byteLength":24}],
          "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[-.55,-.45,0],"max":[.55,.6,0]},

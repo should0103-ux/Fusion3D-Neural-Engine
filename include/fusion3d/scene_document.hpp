@@ -2,6 +2,7 @@
 #include "fusion3d/pathtrace.hpp"
 #include <nlohmann/json.hpp>
 #include <functional>
+#include <optional>
 #include "fusion3d/rig.hpp"
 #include "fusion3d/cloth.hpp"
 #include "fusion3d/hair.hpp"
@@ -271,7 +272,7 @@ inline Mesh attachMesh(Mesh mesh,const Transform& local,const Json& attachment,c
  return mesh;
 }
 struct DocumentFrame{RayWorld world;CinematicCamera camera;};
-struct DocumentMeshPart{Mesh mesh;V3 albedo{.8f,.8f,.8f};};
+struct DocumentMeshPart{Mesh mesh;V3 albedo{.8f,.8f,.8f};std::optional<float> metallic,roughness;std::optional<V3> emission;};
 using MeshResolver=std::function<const std::vector<DocumentMeshPart>&(const std::string&)>;
 using AnimatedMeshResolver=std::function<std::vector<DocumentMeshPart>(const std::string&,unsigned,float,bool)>;
 inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver& resolve={},const TextureResolver& textures={},const AnimatedMeshResolver& animated={}){
@@ -380,7 +381,11 @@ inline DocumentFrame documentFrame(const Json& doc,float time,const MeshResolver
    const auto& parts=obj.contains("clip")?posed:resolve(name);
    if(parts.size()!=1&&(obj.contains("rig")||obj.contains("morphs")||obj.contains("cloth")))throw std::invalid_argument("Explicit rig requires a single mesh part");
    for(const auto& part:parts){
-    auto surface=material;if(!obj.contains("material")||!obj.at("material").contains("albedo"))surface.albedo=surface.colorMap?V3{1,1,1}:part.albedo;
+    auto surface=material;const auto authored=obj.value("material",Json::object());
+    if(!authored.contains("albedo"))surface.albedo=surface.colorMap?V3{1,1,1}:part.albedo;
+    if(!authored.contains("metallic")&&part.metallic)surface.metallic=*part.metallic;
+    if(!authored.contains("roughness")&&part.roughness)surface.roughness=*part.roughness;
+    if(!authored.contains("emission")&&part.emission)surface.emission=*part.emission;
     frame.world.addMesh(documentDeform(part.mesh,obj,time),transform,surface);
    }
   }else if(kind=="quad"){

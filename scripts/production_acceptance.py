@@ -9,6 +9,7 @@ import zlib
 from production_assets import snapshot,validate_glb
 from glb_fixture import animated_glb,make_glb
 import subprocess
+import xml.etree.ElementTree as ET
 from production_audio import narration_clip,sample_boundary
 from production import assemble,hash_file
 
@@ -105,6 +106,31 @@ def main():
         n=96*96*3
         assert len(rgb)==24*n
         assert sum(abs(a-b) for a,b in zip(rgb[:n],rgb[-n:]))/n>1,"No rendered GLB motion"
+        # Read actual evaluated materials through the native Cycles XML exporter.
+        material_scene=json.loads(json.dumps(model))
+        material_scene["objects"][0].pop("material")
+        def exported_material(doc,label):
+            p=root/(label+".json");p.write_text(json.dumps(doc))
+            target=root/label
+            subprocess.run([str(build.resolve()/"FusionDocumentRender"),"--cycles-xml",str(p),str(target),"0","0"],check=True,timeout=120)
+            return ET.parse(target/"frame00000.xml").getroot().find("shader/principled_bsdf").attrib
+        def check_factor(m,key,want):
+            assert abs(float(m[key])-want)<1e-5,(key,m)
+        def check_rgb(m,key,want):
+            assert all(abs(a-b)<1e-5 for a,b in zip(map(float,m[key].split()),want)),(key,m)
+        for mode in ("animated","static"):
+            doc=json.loads(json.dumps(material_scene))
+            if mode=="static":
+                doc["objects"][0].pop("clip")
+                doc["objects"][0].pop("loop")
+            m=exported_material(doc,mode+"-material")
+            check_factor(m,"metallic",.35);check_factor(m,"roughness",.23)
+            check_rgb(m,"base_color",[.2,.7,.9]);check_rgb(m,"emission_color",[.04,.12,.18])
+            doc["objects"][0]["material"]={"metallic":0,"roughness":.8,"albedo":[.7,.1,.2],"emission":[0,0,0]}
+            m=exported_material(doc,mode+"-override")
+            check_factor(m,"metallic",0);check_factor(m,"roughness",.8)
+            check_rgb(m,"base_color",[.7,.1,.2]);check_rgb(m,"emission_color",[0,0,0])
+        print("Imported GLB static/animated PBR factors and explicit overrides verified")
         gltf["buffers"][0]["uri"]="external.bin"
         for bad_glb in (make_glb(gltf,blob),glb[:-1]):
             try:validate_glb(bad_glb)
