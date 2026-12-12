@@ -1,4 +1,4 @@
-import {editTrackKey,SceneHistory,clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
+import {addCameraShot,splitCameraShot,editTrackKey,SceneHistory,clone,sample,setTrack,defaultScene,validate,linearHex,hexLinear,activeCamera,cameraPose,transformVertex,hairGuidePoints,vertexOffset,editedVertices,editVertex} from "./scene.mjs";
 const el=id=>document.getElementById(id),canvas=el("preview"),ctx=canvas.getContext("2d");
 let scene=defaultScene(),selected=0,vertexIndex=0,playing=false,start=0,handle=0;
 const history=new SceneHistory();
@@ -83,7 +83,7 @@ function sync(){
  el("shutter").value=scene.render.shutter??0;el("temporalSteps").value=scene.render.temporalSteps??1;
  el("fov").value=sample(cam.fov,ct,55);el("focus").value=pose.focusDistance;el("aperture").value=sample(cam.apertureRadius,ct,0);
  for(const id of ["width","height","fps","frames","samples"])el(id).value=scene.render[id];
- syncTrackKeys();draw();
+ syncTrackKeys();syncShots();draw();
 }
 const track=(o,key,value,fallback)=>{o[key]=setTrack(o[key],sceneTime(),value,el("key").checked,fallback);};
 function snapshot(){return {scene:clone(scene),selected,vertexIndex,time:time()};}
@@ -178,6 +178,23 @@ el("keyJump").onclick=()=>{const {owner,key,offset}=chosenTrack(),k=owner?.[key]
 el("keyMove").onclick=action(()=>{stop();mutateKey("move",chosenTrack().localTime);});
 el("keyDelete").onclick=action(()=>{stop();mutateKey("remove");});
 el("keyInterp").onchange=action(()=>mutateKey("interpolation",el("keyInterp").value));
+
+
+function syncShots(){
+ const select=el("shotSelect"),old=select.value,shots=scene.shots??[];
+ select.replaceChildren(...shots.map((s,i)=>new Option((i+1)+": "+s.start.toFixed(3)+" – "+s.end.toFixed(3)+" s",String(i))));
+ if([...select.options].some(o=>o.value===old))select.value=old;
+ for(const id of ["shotSelect","shotSplit","shotRemove"])el(id).disabled=!shots.length;
+}
+el("shotAdd").onclick=action(()=>{
+ stop();
+ const max=scene.render.frames/scene.render.fps*(scene.render.motionSpeed??1),start=number("shotStart",0,max),end=number("shotEnd",0,max);
+ const t=sceneTime(),{camera,time:local}=activeCamera(scene,t),pose=cameraPose(scene,t);
+ const c={position:pose.position,target:pose.target,fov:sample(camera.fov,local,55),roll:sample(camera.roll,local,0),focusDistance:pose.focusDistance,apertureRadius:sample(camera.apertureRadius,local,0),up:sample(camera.up,local,[0,1,0])};
+ scene.shots=addCameraShot(scene.shots??[],start,end,c);
+});
+el("shotSplit").onclick=action(()=>{stop();scene.shots=splitCameraShot(scene.shots??[],Number(el("shotSelect").value),sceneTime());});
+el("shotRemove").onclick=action(()=>{stop();const i=Number(el("shotSelect").value);if(scene.shots?.[i])scene.shots.splice(i,1);});
 
 let videoURL;
 el("render").onclick=async()=>{
