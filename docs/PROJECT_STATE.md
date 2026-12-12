@@ -21,3 +21,5 @@ Check main's latest GitHub Actions result and inspect video artifacts. A commit 
 Pretrained relative-depth inference verified. Native CPU/Vulkan video export from actual neural depth output passed (run 48948030473).
 
 TripoSR full-object model execution configured in a separate CPU CI job, awaiting actual result. All original requirements remain open until their acceptance gates pass.
+
+TripoSR run 48948773296 failed during dependency resolution before inference; version conflict fix ea856eb is committed. Landmark-driven humanoid skeleton construction and auto-weight integration are implemented; anatomical landmark inference and production character rig quality remain pending.

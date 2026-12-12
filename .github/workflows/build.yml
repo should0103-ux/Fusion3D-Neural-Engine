@@ -139,6 +139,11 @@ jobs:
           python3 scripts/fusion_render.py assets/scenes/compute-preview.json build/one-command-output --quality quick
           cp build/one-command-output/video.mp4 fusion-one-command.mp4
           cp build/one-command-output/report.json fusion-one-command-report.json
+      - name: Verify landmark-driven humanoid animation
+        run: |
+          python3 scripts/humanoid_fixture.py build/humanoid-scene.json
+          python3 scripts/fusion_render.py build/humanoid-scene.json build/humanoid-output --quality quick
+          cp build/humanoid-output/video.mp4 fusion-humanoid-rig.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: fusion3d-video-previews
@@ -180,6 +185,7 @@ jobs:
             fusion-integrated-cpu.mp4
             fusion-integrated-compute.mp4
             fusion-one-command.mp4
+            fusion-humanoid-rig.mp4
             fusion-one-command-report.json
           retention-days: 7
           if-no-files-found: error
@@ -202,4 +208,5 @@ jobs:
           /usr/bin/python3 scripts/stereo_surface_test.py
           python3 scripts/reference_timing_test.py
           python3 scripts/fusion_render_test.py
+          python3 scripts/humanoid_bind_test.py
           /usr/bin/python3 scripts/neural_depth_test.py

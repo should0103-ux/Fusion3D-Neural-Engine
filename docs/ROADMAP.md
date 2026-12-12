@@ -43,3 +43,5 @@ A unified local scene-to-MP4 export CLI with source preservation, encoder verifi
 Actual pretrained monocular relative-depth inference passed (run 48947808790). A unified image-to-editable-surface-to-MP4 command is implemented; native render verification pending. Complete 3D object generation remains a separate acceptance gate.
 
 Actual neural depth surface video export passed in both native backends (run 48948030473). Separate real TripoSR object benchmark configured; its result is pending.
+
+19-joint landmark-driven humanoid binding added with native automatic weighting. This requires supplied mesh-local landmarks and is not fully automatic human rig discovery.
