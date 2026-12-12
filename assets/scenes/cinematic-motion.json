@@ -1,0 +1,190 @@
+{
+  "render": {
+    "width": 240,
+    "height": 180,
+    "fps": 24,
+    "frames": 48,
+    "samples": 8
+  },
+  "camera": {
+    "position": {
+      "keys": [
+        {
+          "time": 0,
+          "value": [
+            -3,
+            1.5,
+            -6
+          ],
+          "interpolation": "cubic",
+          "outTangent": [
+            3,
+            0,
+            -1
+          ]
+        },
+        {
+          "time": 1,
+          "value": [
+            0,
+            1.8,
+            -5
+          ],
+          "interpolation": "cubic",
+          "inTangent": [
+            3,
+            0,
+            1
+          ],
+          "outTangent": [
+            3,
+            0,
+            1
+          ]
+        },
+        {
+          "time": 2,
+          "value": [
+            3,
+            1.5,
+            -4
+          ],
+          "inTangent": [
+            2,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "roll": {
+      "keys": [
+        {
+          "time": 0,
+          "value": 0
+        },
+        {
+          "time": 2,
+          "value": 0.25
+        }
+      ]
+    },
+    "fov": {
+      "keys": [
+        {
+          "time": 0,
+          "value": 55,
+          "interpolation": "smooth"
+        },
+        {
+          "time": 2,
+          "value": 36
+        }
+      ]
+    },
+    "focusDistance": 5,
+    "apertureRadius": 0.04
+  },
+  "objects": [
+    {
+      "type": "sphere",
+      "radius": 1,
+      "position": {
+        "keys": [
+          {
+            "time": 0,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "interpolation": "cubic",
+            "outTangent": [
+              0,
+              2,
+              0
+            ]
+          },
+          {
+            "time": 1,
+            "value": [
+              0,
+              1,
+              0
+            ],
+            "interpolation": "cubic",
+            "inTangent": [
+              0,
+              0,
+              0
+            ],
+            "outTangent": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "time": 2,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "inTangent": [
+              0,
+              -2,
+              0
+            ]
+          }
+        ]
+      },
+      "material": {
+        "albedo": [
+          0.7,
+          0.35,
+          0.1
+        ],
+        "metallic": 0.8,
+        "roughness": 0.3
+      }
+    },
+    {
+      "type": "quad",
+      "vertices": [
+        [
+          -20,
+          -1,
+          -20
+        ],
+        [
+          20,
+          -1,
+          -20
+        ],
+        [
+          20,
+          -1,
+          20
+        ],
+        [
+          -20,
+          -1,
+          20
+        ]
+      ],
+      "material": {
+        "albedo": [
+          0.5,
+          0.5,
+          0.5
+        ]
+      }
+    }
+  ]
+}
