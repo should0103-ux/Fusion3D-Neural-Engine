@@ -8,6 +8,7 @@ inline V3 unit(V3 a){float n=std::sqrt(dot(a,a));if(!std::isfinite(n)||n<1e-6f)t
 struct CinematicCamera {
  V3 position{0,0,-5},target{0,0,0},up{0,1,0};
  float verticalFov=60,nearPlane=.05f;
+ float apertureRadius=0,focusDistance=5;
  ScreenVertex project(V3 p,int w,int h)const{
   if(w<=0||h<=0||!(verticalFov>1&&verticalFov<179)||!(nearPlane>0))throw std::invalid_argument("Camera settings");
   auto forward=unit(sub(target,position));auto right=unit(cross(up,forward));auto vertical=cross(forward,right);
