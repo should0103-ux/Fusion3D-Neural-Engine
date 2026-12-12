@@ -5,10 +5,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev
-      - run: cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON
+      - run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev libembree-dev
+      - run: cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DFUSION3D_REQUIRE_EMBREE=ON -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
+      - name: Record accelerator benchmark
+        run: build/EmbreeTest | tee fusion-acceleration.txt
       - name: Encode and verify preview
         run: |
           bash scripts/export-video.sh build fusion-preview.mp4
@@ -84,5 +86,6 @@ jobs:
             fusion-layered-motion.mp4
             fusion-cloth.mp4
             fusion-glass.png
+            fusion-acceleration.txt
           retention-days: 7
           if-no-files-found: error
