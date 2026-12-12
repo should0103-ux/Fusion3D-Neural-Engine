@@ -60,12 +60,12 @@ jobs:
       - name: Download separately licensed clothed character
         run: |
           curl --fail --location --retry 3 'https://www.innerscene.com/api/library/idle-standing-sam-3d-person-animated-1f9f1217/download' -o sam.glb
-          sha256sum sam.glb
+          echo 'bbce6e51c8f46ed9e0ed6312ed89ba7e4b03a8bf5374d4f307ca24325a2c7822  sam.glb' | sha256sum -c -
       - name: Render editable character studio in actual Blender
         run: |
-          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_character_studio.py -- sam.glb character-studio
-          python scripts/blender_character_acceptance.py character-studio
-          blender-4.5.3-linux-x64/blender -b character-studio/character.blend --python-exit-code 1 --python-expr "import bpy; assert any(o.type == 'ARMATURE' for o in bpy.context.scene.objects); assert len(bpy.context.scene.timeline_markers) == 2; assert bpy.data.actions"
+          blender-4.5.3-linux-x64/blender -b --factory-startup --python-exit-code 1 --python scripts/blender_character_studio.py -- sam.glb character-studio --cinematic
+          python scripts/blender_character_acceptance.py character-studio --require-cinematic
+          blender-4.5.3-linux-x64/blender -b character-studio/character.blend --python-exit-code 1 --python-expr "import bpy; assert any(o.type == 'ARMATURE' for o in bpy.context.scene.objects); assert len(bpy.context.scene.timeline_markers) == 2; assert bpy.data.actions; s=bpy.context.scene; s.frame_set(1); a=s.camera.location.copy(); s.frame_set(8); assert (s.camera.location-a).length > 0.001; assert s.camera.data.dof.use_dof"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
