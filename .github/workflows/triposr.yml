@@ -6,6 +6,7 @@ on:
       - 'scripts/neural_asset.py'
       - 'scripts/triposr_smoke.py'
       - '.github/workflows/triposr.yml'
+      - 'scripts/neural_asset_orbit.py'
 permissions:
   contents: read
 jobs:
@@ -40,6 +41,30 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: triposr-editable-object
+          path: triposr-output/
+          if-no-files-found: error
+          retention-days: 7
+
+  native-object-render:
+    needs: actual-object-inference
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: triposr-editable-object
+          path: triposr-output
+      - name: Build native renderers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev libembree-dev glslang-tools
+          cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DFUSION3D_REQUIRE_EMBREE=ON -DFUSION3D_REQUIRE_COMPUTE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target FusionDocumentRender FusionComputePreview -j 2
+      - run: python3 scripts/neural_asset_orbit.py triposr-output --build build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triposr-native-orbit
           path: triposr-output/
           if-no-files-found: error
           retention-days: 7
