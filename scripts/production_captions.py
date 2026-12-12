@@ -39,3 +39,22 @@ def write_captions(shots,records,fps,path):
             lines.append(f'{i}\n{stamp(c["start_ms"])} --> {stamp(c["end_ms"])}\n{c["text"]}\n')
         Path(path).write_text("\n".join(lines),encoding="utf-8")
     return cues
+
+def verify_decoded_captions(decoded,cues):
+    """Verify complete decoded SRT cue sequence, including millisecond timing."""
+    import re
+    def parse_stamp(value):
+        h,m,s,ms=map(int,re.split(r"[:,]",value))
+        if m>=60 or s>=60:raise RuntimeError("Invalid decoded subtitle timestamp")
+        return ((h*60+m)*60+s)*1000+ms
+    blocks=re.split(r"\n[ \t]*\n",decoded.replace("\r\n","\n").strip()) if decoded.strip() else []
+    if len(blocks)!=len(cues):raise RuntimeError("Decoded subtitle cue count mismatch")
+    for i,(block,cue) in enumerate(zip(blocks,cues),1):
+        lines=block.splitlines()
+        if len(lines)<3 or lines[0].strip()!=str(i):raise RuntimeError("Invalid decoded subtitle sequence")
+        match=re.fullmatch(r"(\d{2,}:\d{2}:\d{2},\d{3}) --> (\d{2,}:\d{2}:\d{2},\d{3})",lines[1].strip())
+        if not match:raise RuntimeError("Invalid decoded subtitle interval")
+        start,end=map(parse_stamp,match.groups())
+        if abs(start-cue["start_ms"])>1 or abs(end-cue["end_ms"])>1:
+            raise RuntimeError("Decoded subtitle timing mismatch")
+        if "\n".join(lines[2:])!=cue["text"]:raise RuntimeError("Decoded subtitle text mismatch")
