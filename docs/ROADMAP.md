@@ -39,3 +39,5 @@ Vulkan multi-light shading and ideal dielectric transmission implemented; advanc
 CI now runs independent Python/editor checks in a separate parallel job, and Release C++ regression tests explicitly enable assertions. The integrated three-shot synthetic scene combines two rigs, attached hair, glass, camera cuts and lighting in both native backends, with isolated CPU frame equality checks. This is a functional integration benchmark, not a human realism benchmark. Pretrained inference and physical GPU validation remain blocking acceptance gates.
 
 A unified local scene-to-MP4 export CLI with source preservation, encoder verification and reporting is implemented. Its integration test is pending.
+
+Actual pretrained monocular relative-depth inference passed (run 48947808790). A unified image-to-editable-surface-to-MP4 command is implemented; native render verification pending. Complete 3D object generation remains a separate acceptance gate.

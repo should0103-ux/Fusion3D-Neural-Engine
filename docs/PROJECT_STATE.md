@@ -8,14 +8,14 @@ Native C++ scene evaluation, ray rendering, Vulkan compute/BVH, editable materia
 ## Immediate priorities in dependency order
 1. Integrated synthetic scene and Release assertion checks passed (run 48946874624).
 2. One-command export passed (run 48947200807).
-3. Execute real local neural inference using compatible model weights and hardware; protocol mocks do not count.
+3. Real pretrained relative-depth CPU inference passed (run 48947808790): 8,020 vertices and 15,408 triangles. Full object reconstruction and other model inference remain open.
 4. Integrate detailed, licensed character assets and automatic rigging, facial and speech motion; validate multi-character shots.
 5. Add real neural rendering/video diffusion, preserve scene and frame-level control, expand editor, evaluate authorized reference quality and physical GPU performance.
 
 ## Blockers
-No verified physical GPU, no confirmed installed neural weights, no measured real human generation, no native Android deployment. Free compute cannot be guaranteed. Open-source libraries reduce implementation cost but still need compatibility, license and regression checks.
+No verified physical GPU, no confirmed local user-device neural weights, no measured real human generation, no native Android deployment. Free compute cannot be guaranteed. Open-source libraries reduce implementation cost but still need compatibility, license and regression checks.
 
 ## Verification
 Check main's latest GitHub Actions result and inspect video artifacts. A commit or running CI is not a pass. Keep old failed runs visible. Update this file at meaningful milestones; keep all final requirements in ROADMAP.md.
 
-Pretrained relative-depth inference workflow added; actual model execution remains pending until its separate CI job passes.
+Pretrained relative-depth inference verified. Native CPU/Vulkan render integration of its output is now configured for testing.

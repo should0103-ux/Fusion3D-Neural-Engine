@@ -5,12 +5,14 @@ on:
     paths:
       - 'scripts/neural_depth*.py'
       - '.github/workflows/neural-depth.yml'
+      - 'scripts/image_to_video.py'
+      - 'scripts/fusion_render.py'
 permissions:
   contents: read
 jobs:
   actual-inference:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,6 +24,14 @@ jobs:
           python -m pip install transformers==4.49.0 numpy==1.26.4 opencv-python-headless==4.11.0.86 pillow==11.1.0
       - name: Verify actual pretrained inference
         run: python scripts/neural_depth_smoke.py neural-depth-output
+      - name: Build native render backends
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers ninja-build ffmpeg libassimp-dev libpng-dev libglm-dev libbullet-dev nlohmann-json3-dev libembree-dev glslang-tools
+          cmake -S . -B build -G Ninja -DFUSION3D_REQUIRE_ASSIMP=ON -DFUSION3D_REQUIRE_EMBREE=ON -DFUSION3D_REQUIRE_COMPUTE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target FusionDocumentRender FusionComputePreview -j 2
+      - name: Render actual neural geometry in both backends
+        run: python scripts/neural_depth_video.py neural-depth-output build
       - uses: actions/upload-artifact@v4
         with:
           name: neural-depth-editable-project
