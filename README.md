@@ -25,3 +25,6 @@ CPU is the default, `--backend vulkan` selects compute, and `--backend cycles --
 
 ### Optional local narration
 Add a `narration` string to a storyboard shot. Install espeak-ng; choose `--narration-voice en-us` or a supported local voice such as `hi`, and `--narration-rate 160`. Audio is generated locally, aligned at 48 kHz to exact shot boundaries, padded with silence, and muxed as AAC. Narration that exceeds its shot is rejected, never silently cut. Original WAV clips and the combined PCM track remain editable. This uses synthetic eSpeak voices, not a neural voice model. Actual narrated production CI is configured.
+
+### Parallel CPU shot rendering
+Pass `--workers 2` (up to 4) to production.py. Planning/narration remain ordered; each CPU shot renderer writes its own folder in parallel, and final assembly uses the original shot order. Reports record worker count, task overlap and elapsed time. The default remains one worker to avoid oversubscribing small machines. Vulkan and Cycles are restricted to one worker until a resource scheduler is implemented. Overlap is not a speedup benchmark; native renders themselves already use multiple CPU threads.

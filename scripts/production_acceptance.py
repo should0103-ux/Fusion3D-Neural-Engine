@@ -8,7 +8,7 @@ from production import assemble,hash_file
 def main():
     source,output,build=map(Path,sys.argv[1:])
     shots=json.loads(source.read_text())
-    result=assemble(shots,output,build,width=160,height=128,fps=24,samples=4)
+    result=assemble(shots,output,build,width=160,height=128,fps=24,samples=4,workers=2)
     report=json.loads((output/"production-report.json").read_text())
     assert result.is_file() and report["total_frames"]==16
     assert report["video"]["nb_frames"]=="16"
@@ -17,6 +17,11 @@ def main():
     for r in report["shots"]:
         scene=output/r["scene"];assert hash_file(scene)==r["scene_sha256"]
     assert report["actual_model_inference_verified"] is False
+    assert report["render_workers"]==2 and report["render_tasks_overlapped"]
+    assert all(r["render_finished_seconds"]>=r["render_started_seconds"] for r in report["shots"])
+    try:assemble(shots,output.parent/"bad-parallel",build,backend="vulkan",workers=2)
+    except ValueError:pass
+    else:raise AssertionError("Concurrent GPU rendering should require explicit future resource scheduler")
     assert not report["audio_included"]
     print("Two-shot editable production package and final video verified")
     # Short real spoken narration followed by a silent shot.

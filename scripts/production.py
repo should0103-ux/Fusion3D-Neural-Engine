@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
+import time
 from fusion_render import ROOT, export_project, integer
 from production_audio import narration_clip, concatenate, sample_boundary, RATE
 sys.path.insert(0,str(ROOT/"editor"))
@@ -15,7 +17,9 @@ def hash_file(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source", cycles=None,
-             width=320,height=240,fps=24,samples=8,model_endpoint=None,model_name="local",narration_voice="en-us",narration_rate=160):
+             width=320,height=240,fps=24,samples=8,model_endpoint=None,model_name="local",narration_voice="en-us",narration_rate=160,workers=1):
+    if type(workers) is not int or not 1<=workers<=4:raise ValueError("Workers must be 1–4")
+    if workers>1 and backend!="cpu":raise ValueError("Parallel shot rendering currently supports CPU only; use one worker for GPU/Cycles")
     output=Path(output).resolve()
     if output.exists():raise FileExistsError("Choose new output directory")
     cfg={"width":width,"height":height,"fps":fps,"samples":samples}
@@ -27,7 +31,7 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
     output.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="fusion-production-",dir=output.parent) as tmp:
         project=Path(tmp)/"project";project.mkdir()
-        records=[];total=0;concat=[];audio_clips=[]
+        records=[];total=0;concat=[];audio_clips=[];jobs=[]
         for i,shot in enumerate(shots):
             if not isinstance(shot,dict):raise ValueError("Invalid shot")
             frames=integer(shot,"frames",1,240)
@@ -52,6 +56,19 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
                 narration_clip(shot.get("narration",""),clip,sample_boundary(total+frames,fps)-sample_boundary(total,fps),narration_voice,narration_rate)
                 audio_clips.append(clip)
             path=folder/"scene.json";path.write_text(json.dumps(scene,indent=2,allow_nan=False))
+            jobs.append((i,path,folder))
+            concat.append(f"file 'shot-{i:03d}/render/video.mp4'")
+            records.append({"shot":i,"origin":origin,"first_frame":total,"frames":frames,
+                            "scene":f"shot-{i:03d}/scene.json","scene_sha256":hash_file(path)})
+            if audio_enabled:
+                records[-1]["audio_sha256"]=hash_file(audio_clips[-1])
+            total+=frames
+
+        # Planning and TTS stay ordered. Only isolated shot rendering runs concurrently.
+        # Each task owns its scene folder; final concatenation follows original storyboard order.
+        def render_shot(job):
+            i,path,folder=job
+            started=time.monotonic()
             export_project(path,folder/"render",build,backend,quality,cycles=cycles)
             report_path=folder/"render/report.json"
             report=json.loads(report_path.read_text())
@@ -63,13 +80,22 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
                     data=json.loads(meta.read_text())
                     data["source_description"]="Evaluated temporary render-settings variant"
                     meta.write_text(json.dumps(data,indent=2))
-            concat.append(f"file 'shot-{i:03d}/render/video.mp4'")
-            records.append({"shot":i,"origin":origin,"first_frame":total,"frames":frames,
-                            "scene":f"shot-{i:03d}/scene.json","scene_sha256":hash_file(path),
-                            "video_sha256":hash_file(video)})
-            if audio_enabled:
-                records[-1]["audio_sha256"]=hash_file(audio_clips[-1])
-            total+=frames
+            return i,hash_file(video),started,time.monotonic()
+
+        active_workers=min(workers,len(jobs))
+        clock=time.monotonic()
+        if active_workers==1:
+            completed=[render_shot(job) for job in jobs]
+        else:
+            with ThreadPoolExecutor(max_workers=active_workers,thread_name_prefix="fusion-shot") as pool:
+                completed=list(pool.map(render_shot,jobs))
+        elapsed=time.monotonic()-clock
+        for i,digest,started,finished in completed:
+            records[i]["video_sha256"]=digest
+            records[i]["render_started_seconds"]=round(started-clock,6)
+            records[i]["render_finished_seconds"]=round(finished-clock,6)
+            if hash_file(project/records[i]["scene"])!=records[i]["scene_sha256"]:raise RuntimeError("Shot source changed")
+        overlap=any(max(a[2],b[2])<min(a[3],b[3]) for i,a in enumerate(completed) for b in completed[i+1:])
         listing=project/"concat.txt";listing.write_text("\n".join(concat)+"\n")
         final=project/"video.mp4"
         subprocess.run(["ffmpeg","-nostdin","-v","error","-f","concat","-safe","1","-i",str(listing),"-c","copy","-movflags","+faststart",str(final)],check=True,timeout=300)
@@ -86,7 +112,7 @@ def assemble(shots, output, build=ROOT/"build", backend="cpu", quality="source",
         if len(streams)!=1 or int(streams[0]["nb_frames"])!=total or any(streams[0][k]!=expected[k] for k in ("width","height","codec_name")):raise RuntimeError("Final video stream mismatch")
         (project/"storyboard.json").write_text(json.dumps(shots,indent=2,allow_nan=False))
         (project/"production-report.json").write_text(json.dumps({"schema":"fusion3d.production.v1","backend":backend,"quality":quality,"fps":fps,
-          "shots":records,"total_frames":total,"video":streams[0],"video_sha256":hash_file(final),
+          "shots":records,"render_workers":active_workers,"render_tasks_overlapped":overlap,"render_elapsed_seconds":round(elapsed,3),"total_frames":total,"video":streams[0],"video_sha256":hash_file(final),
           "editable_scenes_preserved":True,"actual_model_inference_verified":False,"audio_included":audio_enabled,"narration_backend":"espeak-ng" if audio_enabled else None,"narration_sample_count":sample_boundary(total,fps) if audio_enabled else 0},indent=2))
         if output.exists():raise FileExistsError("Output exists")
         project.rename(output)
@@ -103,7 +129,8 @@ if __name__=="__main__":
     p.add_argument("--fps",type=int,default=24);p.add_argument("--samples",type=int,default=8)
     p.add_argument("--model-endpoint");p.add_argument("--model-name",default="local")
     p.add_argument("--narration-voice",default="en-us");p.add_argument("--narration-rate",type=int,default=160)
+    p.add_argument("--workers",type=int,default=1,help="Independent CPU shot renders, 1–4")
     a=p.parse_args()
     source=Path(a.storyboard)
     if source.stat().st_size>1024*1024:raise ValueError("Storyboard too large")
-    print(assemble(json.loads(source.read_text()),a.output,a.build,a.backend,a.quality,a.cycles,a.width,a.height,a.fps,a.samples,a.model_endpoint,a.model_name,a.narration_voice,a.narration_rate))
+    print(assemble(json.loads(source.read_text()),a.output,a.build,a.backend,a.quality,a.cycles,a.width,a.height,a.fps,a.samples,a.model_endpoint,a.model_name,a.narration_voice,a.narration_rate,a.workers))
