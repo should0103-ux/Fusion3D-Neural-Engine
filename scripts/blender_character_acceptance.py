@@ -11,6 +11,13 @@ assert r["vertex_count"]>1000 and r["bone_count"]>=15 and r["action_count"]>=1 a
 assert r["bone_motion_max"]>1e-5
 if "--require-cinematic" in sys.argv:
     assert r["cinematic_camera_motion"]
+    frames=r["projected_character_bounds"]
+    assert len(frames)==r["frame_count"]
+    for i,fr in enumerate(frames,1):
+        assert fr["frame"]==i and fr["camera"]==("Wide" if i<r["shot_cut"] else "Three-quarter")
+        x0,y0,x1,y1=fr["normalized_bounds"]
+        assert .02<=x0<x1<=.98 and .02<=y0<y1<=.98,fr
+        assert .25<=fr["height_fraction"]<=.96,fr
     states=r["camera_states"]
     assert [v["camera"] for v in states]==["Wide","Wide","Three-quarter","Three-quarter"]
     for x,y in ((states[0],states[1]),(states[2],states[3])):
