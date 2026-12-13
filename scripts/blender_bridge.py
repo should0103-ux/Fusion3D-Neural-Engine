@@ -118,6 +118,13 @@ def main():
                     tree.links.new(emission.outputs["Emission"],output.inputs["Surface"])
             scene.render.filepath=str(out/"texture-emission-diagnostic.png")
             bpy.ops.render.render(write_still=True)
+            # A constant emission control distinguishes texture sampling from render visibility.
+            for tree,emission,output,previous in restore:
+                color=emission.inputs["Color"]
+                for link in list(color.links):tree.links.remove(link)
+                color.default_value=(1,0,1,1)
+            scene.render.filepath=str(out/"constant-emission-diagnostic.png")
+            bpy.ops.render.render(write_still=True)
         finally:
             for tree,emission,output,previous in reversed(restore):
                 if emission.name in tree.nodes:tree.nodes.remove(emission)
