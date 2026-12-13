@@ -115,7 +115,7 @@
       "id": "G19",
       "title": "Editable multi-shot audio/video delivery",
       "score": 2,
-      "evidence": "Existing editable delivery acceptance retained; added full decoded SRT cue sequence, exact text and timing verification within 1 ms to both production paths, regression tests committed; new CI pending. Latest independent-tools failure 49016559168 traced to literal backslash newline split in negative test; fixture corrected at 80b96ce7c3e50da5905bfed6286e6ebf05968b33; fresh CI not yet verified."
+      "evidence": "Existing editable delivery acceptance retained; added full decoded SRT cue sequence, exact text and timing verification within 1 ms to both production paths, regression tests committed; new CI pending. Latest independent-tools failure 49016559168 traced to literal backslash newline split in negative test; fixture corrected at 80b96ce7c3e50da5905bfed6286e6ebf05968b33; fresh CI not yet verified. Corrected fixture verified: 49056437263 passed independent-tools, production, refinement and linux; latest tracker commit engine run 49056450790 also passed."
     },
     {
       "id": "G20",
@@ -197,7 +197,9 @@
     49009048153,
     49009048001,
     49016503641,
-    49016536416
+    49016536416,
+    49056437263,
+    49056450790
   ],
   "pending_runs": [],
   "failed_runs": [
