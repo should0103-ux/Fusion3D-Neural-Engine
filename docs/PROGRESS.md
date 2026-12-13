@@ -55,3 +55,6 @@ Generated MPFB two-shot narrated video acceptance 49008553486 passed; engine 490
 
 
 2026-12-13 iteration: previous engine, browser, narration and model regressions passed; texture retry 49008935227 failed with near-uniform background in both lit and emission renders. Added camera ray/visibility diagnostics and conditional static frame-zero handling (5259a559); no texture fix claimed. Added strict decoded caption sequence/timing verification and negative tests (b8c788c0, 57c057c5, c967dd48, b2e38a5a). New CI pending: 49016503641, 49016503598, 49016536380, 49016536416, 49016536394, 49016559168. Score remains 21/40; no gate promoted.
+
+
+2026-12-13 verification: 49016503641 and 49016536416 passed all jobs. 49016503598 and 49016536394 failed Blender acceptance; latter still showed grayscale emission. Character run 49016536380 failed dependency download HTTP 403. Run 49016559168 passed native, production and refinement jobs but failed independent-tools: missing-cue negative test split literal backslash-n instead of actual newlines. Corrected fixture at 80b96ce7c3e50da5905bfed6286e6ebf05968b33; fresh CI not yet verified. No production code or acceptance thresholds changed. Score remains 21/40, 1/20 fully accepted.
