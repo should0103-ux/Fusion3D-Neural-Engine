@@ -1,6 +1,6 @@
 {
   "schema": "fusion3d.progress.v1",
-  "as_of_commit": "b2e38a5a3581288b04d580a1912ce332b2a8c986",
+  "as_of_commit": "80b96ce7c3e50da5905bfed6286e6ebf05968b33",
   "scoring": "Fixed equal-weight milestones: 0 = no qualifying end-to-end implementation; 1 = partial implementation/prototype; 2 = scoped milestone acceptance verified. This is a project tracking rubric, not estimated percent of total engineering work or probability of success.",
   "gates": [
     {
@@ -25,7 +25,7 @@
       "id": "G04",
       "title": "PBR textures and materials",
       "score": 1,
-      "evidence": "Native PBR maps verified. USD texture retry 49008935227 failed: isolated emission render full-image RGB stddev approximately 0.5; optical normalization did not solve it. New visibility and ray diagnostics pending."
+      "evidence": "Native PBR maps verified. USD texture retry 49008935227 failed: isolated emission render full-image RGB stddev approximately 0.5; optical normalization did not solve it. New visibility and ray diagnostics pending. Retry 49016536394 still failed grayscale emission; no fix claimed."
     },
     {
       "id": "G05",
@@ -115,7 +115,7 @@
       "id": "G19",
       "title": "Editable multi-shot audio/video delivery",
       "score": 2,
-      "evidence": "Existing editable delivery acceptance retained; added full decoded SRT cue sequence, exact text and timing verification within 1 ms to both production paths, regression tests committed; new CI pending."
+      "evidence": "Existing editable delivery acceptance retained; added full decoded SRT cue sequence, exact text and timing verification within 1 ms to both production paths, regression tests committed; new CI pending. Latest independent-tools failure 49016559168 traced to literal backslash newline split in negative test; fixture corrected at 80b96ce7c3e50da5905bfed6286e6ebf05968b33; fresh CI not yet verified."
     },
     {
       "id": "G20",
@@ -195,16 +195,11 @@
     49008935142,
     49009048136,
     49009048153,
-    49009048001
-  ],
-  "pending_runs": [
+    49009048001,
     49016503641,
-    49016503598,
-    49016536380,
-    49016536416,
-    49016536394,
-    49016559168
+    49016536416
   ],
+  "pending_runs": [],
   "failed_runs": [
     48992379379,
     49002987419,
@@ -215,6 +210,10 @@
     49006608095,
     49006952934,
     49008427729,
-    49008935227
+    49008935227,
+    49016503598,
+    49016536380,
+    49016536394,
+    49016559168
   ]
 }
