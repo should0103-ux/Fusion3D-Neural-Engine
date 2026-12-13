@@ -48,5 +48,5 @@ class CaptionTimingTest(unittest.TestCase):
             verify_decoded_captions(decoded,cues)
             with self.assertRaisesRegex(RuntimeError,"timing"):verify_decoded_captions(decoded.replace("00:00:00,292","00:00:00,300"),cues)
             with self.assertRaisesRegex(RuntimeError,"text"):verify_decoded_captions(decoded.replace("Same","Same extra",1),cues)
-            with self.assertRaisesRegex(RuntimeError,"count"):verify_decoded_captions(decoded.split("\\n\\n")[0],cues)
+            with self.assertRaisesRegex(RuntimeError,"count"):verify_decoded_captions(decoded.split("\n\n")[0],cues)
 if __name__=="__main__":unittest.main()
